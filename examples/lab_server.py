@@ -1,0 +1,143 @@
+"""Deliberately weak local lab target for Redhaven demos and tests.
+
+Serves a fake WordPress site on 127.0.0.1 with missing security headers,
+XML-RPC, an exposed readme, enumerable REST users, a two-hop temporary
+redirect chain on the homepage and (for active-mode demos) an exposed .env. Never expose this beyond localhost / a lab network.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+HOME = """<!DOCTYPE html><html><head>
+<meta name="generator" content="WordPress 6.2.2">
+<link rel="stylesheet" href="/wp-content/themes/demo/style.css?ver=1.0">
+<script src="/wp-content/plugins/contact-form-7/includes/js/index.js?ver=6.2.2"></script>
+</head><body><h1>Redhaven Lab News</h1><p>A deliberately weak test site.</p></body></html>"""
+
+
+class LabHandler(BaseHTTPRequestHandler):
+    server_version = "Apache/2.4.49"
+    sys_version = ""
+
+    def log_message(self, *args) -> None:  # keep demo output clean
+        pass
+
+    def _send(self, status: int, body: str, content_type: str = "text/html") -> None:
+        raw = body.encode()
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("X-Powered-By", "PHP/7.4.3")
+        self.send_header("Set-Cookie", "session=lab123; Path=/")
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def _redirect(self, status: int, location: str) -> None:
+        self.send_response(status)
+        self.send_header("Location", location)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def do_GET(self) -> None:  # noqa: N802
+        path = self.path.split("?")[0]
+        port = self.server.server_address[1]
+        # Redirect fixtures for redirect-chain analysis. The homepage chain
+        # is deliberately imperfect: a temporary hop, then a permanent one.
+        redirects = {
+            "/": (302, "/landing"),
+            "/landing": (301, "/home"),
+            "/redirect-loop-a": (302, "/redirect-loop-b"),
+            "/redirect-loop-b": (302, "/redirect-loop-a"),
+            "/chain/1": (302, "/chain/2"),
+            "/chain/2": (302, "/chain/3"),
+            "/chain/3": (302, "/chain/4"),
+            "/chain/4": (301, "/home"),
+            # Cross-host (and out of scope unless localhost is allowlisted).
+            "/redirect-cross-host": (302, f"http://localhost:{port}/home"),
+        }
+        if path in redirects:
+            status, location = redirects[path]
+            self._redirect(status, location)
+            return
+        routes = {
+            "/home": (200, HOME, "text/html"),
+            "/robots.txt": (200, "User-agent: *\nDisallow: /wp-admin/\nDisallow: /private-backups/\n", "text/plain"),
+            "/sitemap.xml": (200, "<urlset></urlset>", "application/xml"),
+            "/wp-json/": (200, json.dumps({"namespaces": ["wp/v2", "oembed/1.0"]}), "application/json"),
+            "/wp-json/wp/v2/users": (200, json.dumps(
+                [{"id": 1, "slug": "admin", "name": "Admin"}]), "application/json"),
+            "/xmlrpc.php": (405, "XML-RPC server accepts POST requests only.", "text/plain"),
+            "/readme.html": (200, "<h1>WordPress</h1><p>Version 6.2.2</p>", "text/html"),
+            "/wp-login.php": (200, '<form><input name="log" id="user_login"></form>', "text/html"),
+            "/.env": (200, "APP_ENV=lab\nDB_PASSWORD=not-a-real-secret\n", "text/plain"),
+            "/.git/HEAD": (404, "Not found", "text/plain"),
+            "/wp-content/plugins/contact-form-7/readme.txt": (
+                200, "=== Contact Form 7 ===\nStable tag: 6.2.2\n", "text/plain"),
+            "/wp-content/themes/demo/style.css": (
+                200, "/*\nTheme Name: Demo\nVersion: 1.0\n*/\n", "text/css"),
+            "/wp-content/uploads/": (
+                200, "<title>Index of /wp-content/uploads</title>Index of /wp-content/uploads",
+                "text/html"),
+        }
+        # Authenticated-check fixtures: a low-privilege test account.
+        authed = "wordpress_logged_in_lab=" in self.headers.get("Cookie", "")
+        if path == "/wp-json/wp/v2/users/me":
+            if authed:
+                self._send(200, json.dumps({
+                    "id": 2, "slug": "redhaven-test",
+                    "roles": ["subscriber"],
+                    "capabilities": {"read": True, "level_0": True}}),
+                    "application/json")
+            else:
+                self._send(401, json.dumps({"code": "rest_not_logged_in"}),
+                           "application/json")
+            return
+        if path == "/wp-admin/options-general.php":
+            self._send(403 if authed else 302,
+                       "Sorry, you are not allowed to access this page."
+                       if authed else "Login required")
+            return
+        if path == "/wp-admin/profile.php":
+            self._send(200 if authed else 302,
+                       "<h1>Profile</h1><p>Application Passwords</p>"
+                       if authed else "Login required")
+            return
+        status, body, content_type = routes.get(path, (404, "Not found", "text/plain"))
+        self._send(status, body, content_type)
+
+    def do_POST(self) -> None:  # noqa: N802
+        path = self.path.split("?")[0]
+        length = int(self.headers.get("Content-Length", 0))
+        form = urllib.parse.parse_qs(self.rfile.read(length).decode())
+        if path == "/wp-login.php":
+            if (form.get("log", [""])[0] == "redhaven-test"
+                    and form.get("pwd", [""])[0] == "lab-test-password"):
+                self.send_response(302)
+                self.send_header("Location", "/wp-admin/")
+                # Deliberately weak: HttpOnly only, no Secure/SameSite.
+                self.send_header(
+                    "Set-Cookie",
+                    "wordpress_logged_in_lab=lab-session; Path=/; HttpOnly")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+            else:
+                self._send(200, "<div id='login_error'>Invalid username "
+                                "or password.</div>")
+            return
+        self._send(404, "Not found", "text/plain")
+
+
+def main() -> None:
+    host = os.environ.get("LAB_HOST", "127.0.0.1")
+    port = int(os.environ.get("LAB_PORT", "8765"))
+    server = ThreadingHTTPServer((host, port), LabHandler)
+    print(f"Redhaven lab target on http://{host}:{port} (Ctrl+C to stop)")
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,1 @@
+{"allowed_modes":["passive","active"],"authorisation_confirmed":true,"authorisation_note":"Docker Compose lab service on an isolated internal network, built from examples/lab_server.py.","expires_at":"","max_requests":60,"name":"Redhaven Docker lab","targets":["lab:8765"]}

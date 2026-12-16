@@ -1,0 +1,336 @@
+"""Redhaven command-line interface."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+
+from . import __version__
+from .agents import AGENT_ROSTER
+from .diff import compare_results
+from .llm import LlmConfig
+from .orchestrator import Orchestrator
+from .report import render_html
+from .scope import Scope, ScopeError, scope_template
+from .store import EngagementStore
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="redhaven",
+        description="Authorised web & WordPress red-team agent. "
+                    "Only test systems you own or have written permission to test.")
+    parser.add_argument("--version", action="version", version=f"Redhaven {__version__}")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("init-scope", help="Create a scope template (authorisation unconfirmed).")
+    p.add_argument("--name", default="My engagement")
+    p.add_argument("--target", required=True, help="Allowlisted host, host:port or URL.")
+    p.add_argument("--out", default="scope.json")
+
+    p = sub.add_parser("validate-scope", help="Validate a scope file without sending traffic.")
+    p.add_argument("scope")
+
+    p = sub.add_parser("plan", help="Print the operation plan for a target.")
+    p.add_argument("scope")
+    p.add_argument("--target", required=True)
+    p.add_argument("--mode", choices=["passive", "active"], default="passive")
+    p.add_argument("--objective", action="append", dest="objectives",
+                   metavar="ID",
+                   help="Only run this objective (repeatable; dependencies "
+                        "and analysis are included automatically).")
+
+    p = sub.add_parser("scan", help="Run an engagement and write HTML + JSON reports.")
+    p.add_argument("scope")
+    p.add_argument("--target", required=True)
+    p.add_argument("--mode", choices=["passive", "active"], default="passive")
+    p.add_argument("--approve-active", action="store_true",
+                   help="Explicitly approve active exposure probes for this run.")
+    p.add_argument("--out-dir", default="reports")
+    p.add_argument("--db", default="redhaven.db", help="SQLite store path ('' to disable).")
+    p.add_argument("--timeout", type=float, default=8.0)
+    p.add_argument("--live", action="store_true",
+                   help="Stream agent activity to the terminal as it happens.")
+    p.add_argument("--objective", action="append", dest="objectives",
+                   metavar="ID",
+                   help="Only run this objective (repeatable; dependencies "
+                        "and analysis are included automatically).")
+    p.add_argument("--auth-checks", action="store_true",
+                   help="Also run authenticated checks with an owner-supplied "
+                        "test account from REDHAVEN_TEST_USER / "
+                        "REDHAVEN_TEST_PASSWORD environment variables "
+                        "(never stored or recorded).")
+
+    sub.add_parser("agents", help="List the specialist agent roster.")
+
+    p = sub.add_parser("history", help="List stored engagements.")
+    p.add_argument("--db", default="redhaven.db")
+
+    p = sub.add_parser("diff", help="Compare two JSON reports (old, then new).")
+    p.add_argument("old_report")
+    p.add_argument("new_report")
+
+    p = sub.add_parser("serve", help="Run the local web workspace.")
+    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--port", type=int, default=8766)
+    p.add_argument("--db", default="redhaven.db")
+
+    sub.add_parser("mcp", help="Run the MCP server on stdio for coding agents.")
+
+    p = sub.add_parser("watch", help="Monitor targets on an interval; alert on change.")
+    p.add_argument("config", help="Watch config JSON (see examples/watch.lab.json).")
+    p.add_argument("--once", action="store_true", help="Run one cycle and exit.")
+    p.add_argument("--max-cycles", type=int, default=0,
+                   help="Stop after N cycles (0 = run until Ctrl+C).")
+
+    p = sub.add_parser("dataset",
+                       help="Inspect, validate or refresh the vulnerability dataset.")
+    p.add_argument("--validate", metavar="FILE",
+                   help="Validate a dataset JSON file instead of the bundled one.")
+    p.add_argument("--merge", metavar="FILE",
+                   help="Merge a refreshed dataset JSON into the bundled one.")
+    p.add_argument("--out", metavar="FILE",
+                   help="Write the merged dataset here (default: bundled path).")
+
+    p = sub.add_parser("graph",
+                       help="Knowledge graph of targets, components and findings.")
+    p.add_argument("--db", default="redhaven.db")
+    p.add_argument("--format", choices=["summary", "json", "dot"],
+                   default="summary")
+    return parser
+
+
+def _print_diff(diff: dict) -> None:
+    delta = diff.get("score_delta")
+    sign = f"{delta:+d}" if isinstance(delta, int) else "?"
+    print(f"Since previous scan ({diff.get('previous_finished_at', '?')}): "
+          f"score {diff.get('score_before')} -> {diff.get('score_after')} ({sign})")
+    if diff.get("mode_note"):
+        print(f"  Note: {diff['mode_note']}")
+    for label, key in [("New", "new_findings"), ("Fixed", "fixed_findings"),
+                       ("Still present", "persisting_findings")]:
+        items = diff.get(key, [])
+        print(f"  {label}: {len(items)}")
+        for item in items:
+            print(f"    - {item}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        return _dispatch(args)
+    except ValueError as exc:
+        print(f"Refused: {exc}", file=sys.stderr)
+        return 2
+    except ScopeError as exc:
+        print(f"Scope refusal: {exc}", file=sys.stderr)
+        return 2
+    except FileNotFoundError as exc:
+        print(f"File not found: {exc.filename}", file=sys.stderr)
+        return 2
+
+
+def _dispatch(args: argparse.Namespace) -> int:
+    if args.command == "init-scope":
+        template = scope_template(args.name, args.target)
+        Path(args.out).write_text(json.dumps(template, indent=2) + "\n", encoding="utf-8")
+        print(f"Wrote {args.out}. Edit it: confirm authorisation in writing before scanning.")
+        return 0
+
+    if args.command == "agents":
+        for agent_cls in AGENT_ROSTER:
+            print(f"{agent_cls.name:16} {agent_cls.role}")
+        print(LlmConfig.from_env().describe())
+        return 0
+
+    if args.command == "history":
+        store = EngagementStore(args.db)
+        rows = store.list()
+        store.close()
+        if not rows:
+            print("No engagements stored yet.")
+        for row in rows:
+            print(f"#{row['id']}  {row['finished_at']}  {row['target']}  "
+                  f"mode={row['mode']}  score={row['posture_score']}/100")
+        return 0
+
+    if args.command == "diff":
+        old = json.loads(Path(args.old_report).read_text(encoding="utf-8"))
+        new = json.loads(Path(args.new_report).read_text(encoding="utf-8"))
+        _print_diff(compare_results(old, new))
+        return 0
+
+    if args.command == "serve":
+        from .web import serve as serve_web
+        if args.host not in {"127.0.0.1", "localhost", "::1"}:
+            print(f"WARNING: binding to {args.host} exposes an unauthenticated "
+                  "operator console. Only do this on a network you trust.",
+                  file=sys.stderr)
+        server = serve_web(db_path=args.db, host=args.host, port=args.port)
+        print(f"Redhaven workspace on http://{args.host}:{args.port} (Ctrl+C to stop)")
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            print("\nStopped.")
+        return 0
+
+    if args.command == "mcp":
+        from .mcp_server import serve_stdio
+        serve_stdio()
+        return 0
+
+    if args.command == "watch":
+        from .monitor import WatchConfig, run_watch_loop, run_watch_once
+        config = WatchConfig.load(args.config)
+        try:
+            if args.once:
+                for summary in run_watch_once(config):
+                    state = "baseline" if summary["baseline"] else \
+                        f"delta {summary['score_delta']:+d}"
+                    print(f"[watch] {summary['target']} score "
+                          f"{summary['posture_score']}/100 ({state})"
+                          + (" ALERTED" if summary["alerted"] else ""))
+            else:
+                print(f"Watching {len(config.targets)} target(s) every "
+                      f"{config.interval_seconds}s. Ctrl+C to stop.")
+                run_watch_loop(config, max_cycles=args.max_cycles)
+        except KeyboardInterrupt:
+            print("\nStopped watching.")
+        return 0
+
+    if args.command == "dataset":
+        from .vulns import (DATASET_PATH, dataset_stats, merge_datasets,
+                            validate_dataset)
+        if args.validate:
+            data = json.loads(Path(args.validate).read_text(encoding="utf-8"))
+            problems = validate_dataset(data)
+            if problems:
+                for problem in problems:
+                    print(f"INVALID: {problem}")
+                return 1
+            print(f"Dataset OK: {dataset_stats(data)}")
+            return 0
+        bundled = json.loads(DATASET_PATH.read_text(encoding="utf-8"))
+        if args.merge:
+            incoming = json.loads(Path(args.merge).read_text(encoding="utf-8"))
+            try:
+                merged, added, updated = merge_datasets(bundled, incoming)
+            except ValueError as exc:
+                print(str(exc))
+                return 1
+            out = Path(args.out) if args.out else DATASET_PATH
+            out.write_text(json.dumps(merged, indent=2) + "\n", encoding="utf-8")
+            print(f"Merged into {out}: {added} added, {updated} updated. "
+                  f"{dataset_stats(merged)}")
+            return 0
+        stats = dataset_stats(bundled)
+        print(f"Vulnerability dataset {stats['dataset_version']}: "
+              f"{stats['entries']} entries across {stats['components']} "
+              f"components {stats['by_severity']}")
+        for entry in bundled["entries"]:
+            cve = f" {entry['cve']}" if entry.get("cve") else ""
+            print(f"  [{entry['severity'].upper()}] {entry['name']} "
+                  f"< {entry['affected_below']}{cve}")
+        print("Absence from this dataset never means a version is safe.")
+        return 0
+
+    if args.command == "graph":
+        from .graph import build_graph, graph_summary, graph_to_dot
+        store = EngagementStore(args.db)
+        graph = build_graph(store.all_results())
+        store.close()
+        if args.format == "json":
+            print(json.dumps(graph, indent=2))
+        elif args.format == "dot":
+            print(graph_to_dot(graph), end="")
+        else:
+            print(graph_summary(graph))
+        return 0
+
+    scope = Scope.load(args.scope)
+
+    if args.command == "validate-scope":
+        print(f"Scope OK: '{scope.name}' targets={scope.targets} "
+              f"modes={scope.allowed_modes} max_requests={scope.max_requests}")
+        return 0
+
+    orchestrator = Orchestrator(scope)
+
+    if args.command == "plan":
+        print(f"Operation plan — {scope.name} → {args.target} ({args.mode})")
+        for objective in orchestrator.objectives(
+                args.target, args.mode, args.objectives):
+            deps = (f" (after: {', '.join(objective.depends_on)})"
+                    if objective.depends_on else "")
+            print(f"  [{objective.id}] [{objective.agent}] "
+                  f"{objective.title}{deps}")
+            print(f"      Done when: {objective.success_criteria}")
+        return 0
+
+    if args.command == "scan":
+        def _live(event: dict) -> None:
+            try:
+                print(f"[{event['agent']}] {event['message']}", flush=True)
+            except BrokenPipeError:
+                # Downstream closed (e.g. piped to head): silence stdout so
+                # the scan finishes cleanly instead of dying on flush.
+                devnull = os.open(os.devnull, os.O_WRONLY)
+                os.dup2(devnull, sys.stdout.fileno())
+        on_event = _live if args.live else None
+        auth_credentials = None
+        if args.auth_checks:
+            user = os.environ.get("REDHAVEN_TEST_USER", "")
+            password = os.environ.get("REDHAVEN_TEST_PASSWORD", "")
+            if not user or not password:
+                print("--auth-checks needs REDHAVEN_TEST_USER and "
+                      "REDHAVEN_TEST_PASSWORD set in the environment "
+                      "(a dedicated low-privilege test account).")
+                return 2
+            auth_credentials = (user, password)
+        result = orchestrator.run(args.target, mode=args.mode,
+                                  approve_active=args.approve_active,
+                                  timeout=args.timeout, on_event=on_event,
+                                  objectives=args.objectives,
+                                  auth_credentials=auth_credentials)
+        if args.db and Path(args.db).exists():
+            store = EngagementStore(args.db)
+            previous = store.latest_for_target(args.target)
+            store.close()
+            if previous:
+                result.summary["diff_vs_previous"] = compare_results(
+                    previous, result.to_dict())
+        out_dir = Path(args.out_dir)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        stamp = result.finished_at.replace(":", "").replace("-", "")[:15]
+        html_path = out_dir / f"redhaven-{stamp}.html"
+        json_path = out_dir / f"redhaven-{stamp}.json"
+        html_path.write_text(render_html(result), encoding="utf-8")
+        json_path.write_text(result.to_json() + "\n", encoding="utf-8")
+
+        counts = result.summary["counts"]
+        print(f"Engagement complete: {result.target} ({result.mode})")
+        print(f"Posture score: {result.posture_score}/100")
+        print("Objectives: " + ", ".join(
+            f"{o.id}={o.status}" for o in result.objectives))
+        print(f"Findings: critical={counts['critical']} high={counts['high']} "
+              f"medium={counts['medium']} low={counts['low']} info={counts['info']}")
+        for finding in result.findings:
+            print(f"  [{finding.severity.upper()}] {finding.title}")
+        if "diff_vs_previous" in result.summary:
+            _print_diff(result.summary["diff_vs_previous"])
+        print(f"Reports: {html_path}  {json_path}")
+        if args.db:
+            store = EngagementStore(args.db)
+            engagement_id = store.save(result)
+            store.close()
+            print(f"Stored as engagement #{engagement_id} in {args.db}")
+        return 0
+
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

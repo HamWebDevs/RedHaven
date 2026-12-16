@@ -1,0 +1,33 @@
+# Redhaven build checklist
+
+## MVP scaffold
+
+- [x] Scope file with authorisation confirmation, allowlist, modes, expiry, request budget
+- [x] Redirect-to-out-of-scope blocking and request-budget enforcement
+- [x] Orchestrator with operation plan
+- [x] Recon agent (DNS, TLS, headers, cookies, robots/sitemap)
+- [x] Web/WordPress agent (fingerprint, REST, XML-RPC, readme, login)
+- [x] Active exposure probes behind scope + per-run approval
+- [x] Analyst agent (dedupe, posture score, prioritised fixes)
+- [x] HTML + JSON reports, audit log, SQLite history
+- [x] Local lab target and Docker lab profile
+- [x] Unit/integration tests and CI workflow
+- [x] README, SECURITY, architecture and roadmap docs
+
+## Next
+
+- [x] Create the GitHub repo (Anthony created private HamWebDevs/RedHaven on 2026-12-16)
+- [x] Phase 2 batch: plugin/theme fingerprinting, vulnerable-version dataset, re-scan diffing, mixed-content/HSTS/security.txt checks (v0.2.0, 21 tests)
+- [x] Phase 2 batch: TLS configuration grading + redirect-chain analysis (v0.3.0, 37 tests)
+- [ ] Initial push to HamWebDevs/RedHaven (private) — README landed 2026-12-16 (commit 13fbd7b) via the contents API; snapshot push fails 403 on git-tree creation, so the remaining 34 files need file-by-file upload or a web upload of the zip contents
+- [ ] Run the lab demo on Anthony's Windows laptop and eyeball the report
+- [x] Grow/refresh the vulnerable-version dataset (9 entries, validate/merge
+  tooling; v0.8.0, 64 tests) — keep refreshing as advisories land
+- [x] Knowledge graph of assets/findings (v0.9.0, 69 tests)
+- [x] Authenticated checks with an owner-supplied test account
+  (env-only credentials, never recorded; v1.0.0, 72 tests)
+- [x] Scheduled monitoring with change alerts (v0.5.0, 52 tests)
+- [x] Web workspace (dashboard, scan form, JSON API) and MCP server (v0.4.0, 44 tests)
+- [x] Live agent-activity streaming in the workspace (v0.6.0, 55 tests)
+- [x] Objective-based orchestration with fresh context per objective (v0.7.0, 59 tests)
+- [ ] Name/domain/trademark check before any public launch

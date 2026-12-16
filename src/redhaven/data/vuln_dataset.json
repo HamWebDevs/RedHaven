@@ -1,0 +1,114 @@
+{
+  "dataset_version": "2026-12-16.2",
+  "entries": [
+    {
+      "affected_below": "6.2.4",
+      "cve": "CVE-2026-114432",
+      "fixed_in": "6.2.4",
+      "name": "Contact Form 7",
+      "remediation": "Update Contact Form 7 to the latest release immediately (minimum 6.2.4, preferably newer), then check wp-content/uploads sorted by newest for unfamiliar .php files.",
+      "severity": "critical",
+      "slug": "contact-form-7",
+      "source_note": "Recorded during authorised checks of the owner's own site, December 2026: version 6.2.2 affected, fixed in 6.2.4, further disclosure fixes in 6.2.5.",
+      "title": "Contact Form 7 vulnerable to unauthenticated arbitrary file upload",
+      "type": "plugin"
+    },
+    {
+      "affected_below": "1.192.0",
+      "cve": "",
+      "fixed_in": "1.192.0",
+      "name": "Google Site Kit",
+      "remediation": "Update Google Site Kit to 1.192.0 or later.",
+      "severity": "medium",
+      "slug": "google-site-kit",
+      "source_note": "Recorded during authorised checks of the owner's own site, December 2026: version 1.189.0 affected, fixed in 1.192.0.",
+      "title": "Google Site Kit CSRF vulnerability",
+      "type": "plugin"
+    },
+    {
+      "affected_below": "7.2",
+      "cve": "",
+      "fixed_in": "7.2",
+      "name": "WordPress core",
+      "remediation": "Back up, then update WordPress core to the latest release and re-scan. Older branches may still receive security backports, so confirm against wordpress.org before treating this as exploitable.",
+      "severity": "medium",
+      "slug": "wordpress",
+      "source_note": "WordPress 7.2 was the current release when recorded on 2026-12-12. This entry goes stale quickly and must be refreshed with the dataset.",
+      "title": "WordPress core appears outdated",
+      "type": "core"
+    },
+    {
+      "type": "plugin",
+      "slug": "litespeed-cache",
+      "name": "LiteSpeed Cache",
+      "affected_below": "6.4",
+      "fixed_in": "6.4",
+      "severity": "critical",
+      "cve": "CVE-2024-28000",
+      "title": "LiteSpeed Cache vulnerable to unauthenticated privilege escalation",
+      "remediation": "Update LiteSpeed Cache to 6.4 or later immediately, then audit administrator accounts for any you do not recognise.",
+      "source_note": "Wordfence/Patchstack advisory and NVD record for CVE-2024-28000 (CVSS 9.8): versions up to and including 6.3.0.1 affected, patched in 6.4 (13 Aug 2024). Checked 2026-12-16."
+    },
+    {
+      "type": "plugin",
+      "slug": "elementor",
+      "name": "Elementor",
+      "affected_below": "3.29.1",
+      "fixed_in": "3.29.1",
+      "severity": "medium",
+      "cve": "CVE-2025-3075",
+      "title": "Elementor vulnerable to authenticated stored cross-site scripting",
+      "remediation": "Update Elementor to 3.29.1 or later.",
+      "source_note": "Wordfence Intelligence record for CVE-2025-3075 (CVSS 6.4): versions up to and including 3.29.0 affected, patched in 3.29.1. Checked 2026-12-16."
+    },
+    {
+      "type": "plugin",
+      "slug": "woocommerce",
+      "name": "WooCommerce",
+      "affected_below": "7.9.0",
+      "fixed_in": "7.9.0",
+      "severity": "medium",
+      "cve": "CVE-2023-7320",
+      "title": "WooCommerce Store API exposes customer data via improper CORS handling",
+      "remediation": "Update WooCommerce to 7.9.0 or later (preferably the latest release).",
+      "source_note": "Wordfence Intelligence record for CVE-2023-7320 (CVSS 5.3): versions up to and including 7.8.2 affected, patched in 7.9.0. Checked 2026-12-16."
+    },
+    {
+      "type": "plugin",
+      "slug": "woocommerce-product-addon",
+      "name": "PPOM \u2013 Product Addons & Custom Fields for WooCommerce",
+      "affected_below": "33.0.16",
+      "fixed_in": "33.0.16",
+      "severity": "critical",
+      "cve": "CVE-2025-11391",
+      "title": "PPOM Product Addons vulnerable to unauthenticated arbitrary file upload",
+      "remediation": "Update PPOM to 33.0.16 or later immediately, then check wp-content/uploads sorted by newest for unfamiliar .php files.",
+      "source_note": "Wordfence Intelligence record for CVE-2025-11391 (CVSS 9.8): versions up to and including 33.0.15 affected (paid version installed), patched in 33.0.16. Checked 2026-12-16."
+    },
+    {
+      "type": "plugin",
+      "slug": "customer-reviews-woocommerce",
+      "name": "Customer Reviews for WooCommerce",
+      "affected_below": "5.94.0",
+      "fixed_in": "5.94.0",
+      "severity": "medium",
+      "cve": "CVE-2025-14891",
+      "title": "Customer Reviews for WooCommerce vulnerable to stored cross-site scripting",
+      "remediation": "Update Customer Reviews for WooCommerce to 5.94.0 or later.",
+      "source_note": "Wordfence Intelligence record for CVE-2025-14891 (CVSS 6.4): versions up to and including 5.93.1 affected, patched in 5.94.0. Checked 2026-12-16."
+    },
+    {
+      "type": "plugin",
+      "slug": "wordpress-seo",
+      "name": "Yoast SEO",
+      "affected_below": "29.0",
+      "fixed_in": "29.0",
+      "severity": "high",
+      "cve": "CVE-2026-140996",
+      "title": "Yoast SEO vulnerable to cross-site request forgery",
+      "remediation": "Update Yoast SEO to 29.0 or later.",
+      "source_note": "Patchstack/Wordfence records for CVE-2026-140996 (published 9 Dec 2026): versions up to and including 28.9 affected, fixed in 29.0. Scores differ by source (Patchstack CVSS 8.8, Wordfence 4.3); recorded as high. Checked 2026-12-16."
+    }
+  ],
+  "note": "Evidence-linked dataset. Every entry records where the claim came from and when it was checked. Refresh from vendor advisories / Wordfence / Patchstack with `redhaven dataset --merge`; absence from this dataset never means a version is safe."
+}

@@ -1,6 +1,6 @@
 # Redhaven
 
-**Authorised web & WordPress red-team agent — v0.3.0.**
+**Authorised web & WordPress red-team agent — v1.0.0.**
 
 Redhaven takes the architecture that makes tools like Decepticon interesting —
 an orchestrator, specialist agents, an operation plan, evidence and reporting —
@@ -19,7 +19,7 @@ additionally need an explicit approval flag for each run.
 
 | Agent | Job |
 | --- | --- |
-| `orchestrator` | Validates scope/authorisation/mode, builds the operation plan, enforces the request budget |
+| `orchestrator` | Validates scope/authorisation/mode, runs the objective graph, enforces the request budget |
 | `recon` | DNS, TLS certificate/expiry, TLS version + cipher grading, homepage redirect-chain analysis, security headers, cookie flags, robots.txt, sitemap, version disclosure |
 | `web-wordpress` | WordPress fingerprint, plugin/theme versions matched against an evidence-linked vulnerable-version dataset, REST API namespaces, XML-RPC, exposed readme, login surface |
 | `web-wordpress` (active, approved) | Exposure probes for `.env`, `.git/HEAD`, wp-config backups and archives; REST user-enumeration check |
@@ -34,6 +34,17 @@ downgrades, loops, long chains, cross-host hops and temporary (rather than
 permanent) HTTP-to-HTTPS upgrades. Every redirect hop and TLS handshake
 costs one unit of the scope's request budget, so the budget caps traffic
 sent, not just fetches started.
+
+Engagements run as an **objective graph** (`validate-scope` →
+`map-surface` → `assess-wordpress` → `analyse`). Each objective gets a
+fresh context and only its declared inputs — the WordPress objective
+receives the homepage recon fetched, analysis receives the collected
+findings — with every handoff audit-logged. If an objective fails, its
+dependents are skipped, analysis still scores what ran, and the report
+flags the coverage as incomplete rather than clean. Run a subset with
+`scan --objective map-surface` (dependencies and analysis are pulled in
+automatically); `plan` prints the graph with dependencies and success
+criteria.
 
 Output: a self-contained HTML report, a JSON report, a full audit log of every
 action each agent took, and an SQLite engagement history. Re-scans of the same
@@ -88,6 +99,97 @@ docker compose --profile lab up --build
 This builds Redhaven, starts the lab target on an isolated internal network,
 runs an approved active scan against it and writes reports to `./reports`.
 The scanner container has no route to the internet in this profile.
+
+## Web workspace
+
+```bash
+PYTHONPATH=src python3 -m redhaven serve            # http://127.0.0.1:8766
+```
+
+Dashboard of past engagements with posture scores, a scan form (scope file +
+allowlisted target + mode, CSRF-protected), per-engagement plan/findings/diff
+pages and a JSON API (`/api/engagements`). Starting a scan opens a **live
+job page**: agent activity — plan, observations, findings as they land —
+streams in over server-sent events (`/job/<id>/events`, replayable if you
+reload), then links to the saved engagement. The CLI has the same stream
+with `scan --live`. It binds to localhost by default and has no login —
+treat it as a local operator console and do not expose it to a network you
+do not trust.
+
+## MCP server (for coding agents)
+
+```bash
+PYTHONPATH=src python3 -m redhaven mcp
+# e.g. claude mcp add redhaven -- python -m redhaven mcp
+```
+
+Exposes `redhaven_agents`, `redhaven_plan`, `redhaven_scan` and
+`redhaven_history` over stdio. The same scope/authorisation rules apply: a
+calling agent cannot widen scope or run active probes without
+`approve_active=true` on that call.
+
+## Scheduled monitoring and alerts
+
+```bash
+PYTHONPATH=src python3 -m redhaven watch examples/watch.lab.json --once
+PYTHONPATH=src python3 -m redhaven watch watch.json   # loop until Ctrl+C
+```
+
+A watch config lists authorised targets to re-scan on an interval. Alerts
+fire only on change — new findings, or a posture-score drop at or beyond
+`alert_score_drop` — never on every run. The first scan is a silent
+baseline. Alerts go to the console, an optional JSONL alert log, and an
+optional HTTPS webhook (Slack/Discord-style `{"text": ...}` payload).
+Fixed findings stay quiet unless `alert_on_fixed` is set.
+
+## Vulnerability dataset
+
+```bash
+PYTHONPATH=src python3 -m redhaven dataset                 # list + stats
+PYTHONPATH=src python3 -m redhaven dataset --validate refresh.json
+PYTHONPATH=src python3 -m redhaven dataset --merge refresh.json
+```
+
+Nine evidence-linked entries (Contact Form 7, LiteSpeed Cache, PPOM,
+Yoast SEO, Elementor, WooCommerce, Customer Reviews for WooCommerce,
+Google Site Kit, WordPress core), each with its CVE, fixed version and a
+source note recording where the claim came from and when it was checked.
+A detected version below several entries raises a finding per entry,
+worst first. Merging a refreshed dataset validates it first — entries
+without a source note are refused — and reports added/updated counts.
+Absence from the dataset never means a version is safe.
+
+## Knowledge graph
+
+```bash
+PYTHONPATH=src python3 -m redhaven graph                    # summary
+PYTHONPATH=src python3 -m redhaven graph --format json
+PYTHONPATH=src python3 -m redhaven graph --format dot       # Graphviz
+```
+
+Built from engagement history in SQLite: targets, the components they run
+(plugins/themes/core with versions), findings and the CVEs they reference.
+A finding is *current* when it appears in the latest scan of its target
+and *historical* when later scans no longer show it — with modes recorded,
+since a passive re-scan can hide an active-only finding without fixing it.
+The workspace serves the same graph at `/graph` (raw JSON at `/api/graph`).
+
+## Authenticated checks
+
+```bash
+REDHAVEN_TEST_USER=redhaven-test REDHAVEN_TEST_PASSWORD='…' \
+  PYTHONPATH=src python3 -m redhaven scan scope.json \
+  --target https://example.co.uk --auth-checks
+```
+
+With `--auth-checks`, an extra objective logs in **once** with an
+owner-supplied test account (use a dedicated low-privilege subscriber,
+never a real administrator) and checks session-cookie flags, the
+account's role/capabilities via `users/me`, whether a low-privilege
+account can reach admin settings, and 2FA presence on the profile page.
+Credentials come from the environment only, live in memory for the run,
+and are never logged, stored or written into reports — a test asserts
+they do not appear in the engagement JSON.
 
 ## Optional LLM
 

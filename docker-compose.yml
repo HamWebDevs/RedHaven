@@ -1,0 +1,39 @@
+# Redhaven Docker lab.
+#   docker compose --profile lab up --build
+# Starts the deliberately weak lab target on an isolated internal network and
+# runs an approved active scan against it. Reports land in ./reports.
+# The scanner has no internet route in this profile.
+
+services:
+  lab:
+    profiles: ["lab"]
+    build: .
+    entrypoint: ["python", "examples/lab_server.py"]
+    environment:
+      LAB_HOST: "0.0.0.0"
+      LAB_PORT: "8765"
+    networks: [lab-net]
+
+  redhaven:
+    profiles: ["lab"]
+    build: .
+    depends_on: [lab]
+    command:
+      - scan
+      - examples/scope.docker.json
+      - --target
+      - http://lab:8765
+      - --mode
+      - active
+      - --approve-active
+      - --out-dir
+      - /app/reports
+      - --db
+      - /app/reports/redhaven.db
+    volumes:
+      - ./reports:/app/reports
+    networks: [lab-net]
+
+networks:
+  lab-net:
+    internal: true

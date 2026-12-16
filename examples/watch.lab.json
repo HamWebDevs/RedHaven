@@ -1,0 +1,1 @@
+{"alert_log":"alerts.jsonl","alert_on_first":false,"alert_on_fixed":false,"alert_score_drop":5,"db_path":"redhaven.db","interval_seconds":3600,"targets":[{"approve_active":false,"mode":"passive","scope_path":"examples/scope.lab.json","target":"http://127.0.0.1:8765"}],"webhook_url":""}

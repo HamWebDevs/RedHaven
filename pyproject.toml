@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "redhaven"
+version = "1.0.0"
+description = "Authorised web & WordPress red-team agent (MVP)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Anthony Luke Fulton" }]
+keywords = ["security", "wordpress", "red-team", "authorised-testing", "agent"]
+dependencies = []
+
+[project.scripts]
+redhaven = "redhaven.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+redhaven = ["data/*.json"]

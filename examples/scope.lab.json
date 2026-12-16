@@ -1,0 +1,1 @@
+{"allowed_modes":["passive","active"],"authorisation_confirmed":true,"authorisation_note":"Local lab target (examples/lab_server.py) running on my own machine for development and demonstration.","expires_at":"","max_requests":60,"name":"Redhaven local lab","targets":["127.0.0.1:8765"]}
