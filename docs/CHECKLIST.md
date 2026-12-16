@@ -41,6 +41,8 @@
   confidence, attack-path chaining, risk ranking, safe verification
   probes (open redirect, reflected marker, host header), offline
   `brain` command (v1.4.0, 94 tests)
+- [x] Deeper verification (DB error disclosure, path traversal,
+  X-Forwarded-Host) + safe proof packs per finding (v1.5.0, 98 tests)
 - [x] Scheduled monitoring with change alerts (v0.5.0, 52 tests)
 - [x] Web workspace (dashboard, scan form, JSON API) and MCP server (v0.4.0, 44 tests)
 - [x] Live agent-activity streaming in the workspace (v0.6.0, 55 tests)

@@ -1,6 +1,6 @@
 # Redhaven
 
-**Authorised web & WordPress red-team agent — v1.4.0.**
+**Authorised web & WordPress red-team agent — v1.5.0.**
 
 Redhaven takes the architecture that makes tools like Decepticon interesting —
 an orchestrator, specialist agents, an operation plan, evidence and reporting —
@@ -210,6 +210,27 @@ python3 -m redhaven scan scope.json --target https://example.co.uk --llm-summary
 OpenAI-compatible covers OpenAI, a LiteLLM proxy, LM Studio and similar
 (`REDHAVEN_LLM_BASE_URL` defaults to `https://api.openai.com/v1`). See
 `.env.example`.
+
+## Deeper verification and proof packs (v1.5.0)
+
+The autonomous agent's verification suite grew: database-error
+disclosure detection (one quote, error-signature check, no data
+extracted), path-traversal signature checks, and X-Forwarded-Host
+reflection (cache / password-reset poisoning surface), alongside the
+existing open-redirect, reflected-marker and Host-header probes. The
+local brain forms matching hypotheses from parameter names before any
+probe runs.
+
+Every finding can now ship with a safe proof pack — evidence,
+harmless reproduction steps, conservative impact, fix and re-test
+command, worst first:
+
+```bash
+python3 -m redhaven export reports/redhaven-....json \
+  --format proofpack --out proof-pack/
+```
+
+Proof means observed evidence, not exploitation.
 
 ## Built-in local brain and autonomous agent (v1.4.0)
 

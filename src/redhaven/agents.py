@@ -586,7 +586,12 @@ class AutonomousAgent:
                 self._verify_open_redirect(ctx, hypothesis["params"])
             elif hypothesis["id"] == "reflected-input":
                 self._verify_reflection(ctx, hypothesis["params"])
+            elif hypothesis["id"] == "error-injection":
+                self._verify_error_injection(ctx, hypothesis["params"])
+            elif hypothesis["id"] == "path-traversal":
+                self._verify_traversal(ctx, hypothesis["params"])
         self._verify_host_header(ctx)
+        self._verify_forwarded_host(ctx)
 
     def _verify_open_redirect(self, ctx, params) -> None:
         from urllib.parse import quote
@@ -622,6 +627,69 @@ class AutonomousAgent:
                     "the response body. Confirm output encoding in "
                     "context before treating as XSS.",
                     "Context-encode all reflected input; add a CSP.")
+
+    SQL_ERROR_SIGNATURES = (
+        "you have an error in your sql syntax", "mysql_fetch",
+        "ora-01756", "postgresql query failed", "sqlite3.operationalerror",
+        "microsoft ole db", "unclosed quotation mark")
+
+    def _verify_error_injection(self, ctx, params) -> None:
+        """Detection only: one quote, watch for DB error signatures.
+        No data is extracted and no query is constructed."""
+        for param in params[:3]:
+            probe = f"{ctx.target.rstrip('/')}/?{param}=1%27"
+            resp = ctx.client.fetch(probe)
+            ctx.log(self.name, "probe",
+                    f"GET /?{param}=1' -> {resp.status}")
+            body = resp.body.lower()
+            signature = next((s for s in self.SQL_ERROR_SIGNATURES
+                              if s in body), "")
+            if signature:
+                ctx.finding(
+                    self.name,
+                    f"Database error disclosed via '{param}' parameter",
+                    "high",
+                    f"A single quote in '{param}' produced a database "
+                    f"error signature ({signature}). Detection only; "
+                    "no data was extracted.",
+                    "Use parameterised queries everywhere and return "
+                    "generic error pages.")
+
+    def _verify_traversal(self, ctx, params) -> None:
+        """Signature check only against a well-known marker file."""
+        for param in params[:3]:
+            probe = (f"{ctx.target.rstrip('/')}/?{param}="
+                     "..%2f..%2f..%2f..%2fetc%2fpasswd")
+            resp = ctx.client.fetch(probe)
+            ctx.log(self.name, "probe",
+                    f"GET /?{param}=<traversal> -> {resp.status}")
+            if "root:x:0:0:" in resp.body:
+                ctx.finding(
+                    self.name,
+                    f"Path traversal via '{param}' parameter", "high",
+                    f"Traversal sequence in '{param}' returned the "
+                    "system password file signature.",
+                    "Resolve file paths against an allowlisted base "
+                    "directory and reject traversal sequences.")
+
+    def _verify_forwarded_host(self, ctx) -> None:
+        probe_host = "redhaven-forwarded-probe.example"
+        resp = ctx.client.fetch(
+            ctx.target,
+            extra_headers={"X-Forwarded-Host": probe_host},
+            follow_redirects=False)
+        ctx.log(self.name, "probe",
+                f"GET / (X-Forwarded-Host probe) -> {resp.status}")
+        location = resp.headers.get("location", "")
+        if probe_host in location or probe_host in resp.body:
+            ctx.finding(
+                self.name, "X-Forwarded-Host reflected by application",
+                "medium",
+                f"Forged X-Forwarded-Host {probe_host} appeared in "
+                "the response (cache-poisoning / password-reset "
+                "poisoning surface).",
+                "Ignore X-Forwarded-Host unless set by your own "
+                "trusted proxy; build URLs from configured hosts.")
 
     def _verify_host_header(self, ctx) -> None:
         probe_host = "redhaven-host-probe.example"

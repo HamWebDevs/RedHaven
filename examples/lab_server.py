@@ -19,6 +19,7 @@ HOME = """<!DOCTYPE html><html><head>
 </head><body><h1>Redhaven Lab News</h1><p>A deliberately weak test site.</p>
 <nav><a href="/news?page=2&cat=local">News</a>
 <a href="/?next=/news">Continue</a> <a href="/?q=local">Search</a>
+<a href="/?id=1">Story</a> <a href="/?file=about">About file</a>
 <a href="/wp-json/wp/v2/posts">API</a>
 <a href="https://example.org/partner">Partner</a></nav>
 <form method="post" action="http://127.0.0.1:8765/wp-login.php">
@@ -64,6 +65,20 @@ class LabHandler(BaseHTTPRequestHandler):
             return
         if "q" in query:  # reflected input, unescaped
             self._send(200, f"<html><body>Results for {query['q'][0]}"
+                            "</body></html>")
+            return
+        if "'" in query.get("id", [""])[0]:  # DB error disclosure
+            self._send(500, "You have an error in your SQL syntax; "
+                            "check the manual that corresponds to your "
+                            "MySQL server version")
+            return
+        if "etc/passwd" in query.get("file", [""])[0]:  # traversal
+            self._send(200, "root:x:0:0:root:/root:/bin/bash\n",
+                       "text/plain")
+            return
+        forwarded = self.headers.get("X-Forwarded-Host", "")
+        if "redhaven-forwarded-probe" in forwarded:
+            self._send(200, f"<html><body>Canonical: https://{forwarded}/"
                             "</body></html>")
             return
         host = self.headers.get("Host", "")

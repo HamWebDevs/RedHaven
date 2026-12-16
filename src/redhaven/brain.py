@@ -18,6 +18,10 @@ REDIRECT_PARAMS = {"url", "redirect", "next", "return", "returnurl",
                    "continue", "target", "link"}
 REFLECT_PARAMS = {"q", "query", "search", "s", "keyword", "term", "name",
                   "input", "text", "comment", "title", "message"}
+INJECTION_PARAMS = {"id", "user_id", "userid", "post", "page_id", "cat",
+                    "category", "item", "product", "order", "account"}
+TRAVERSAL_PARAMS = {"file", "filename", "path", "page", "template",
+                    "include", "doc", "document", "download", "view"}
 
 # Finding-title fragments that chain into known attack paths.
 ATTACK_PATHS = [
@@ -71,6 +75,30 @@ def form_hypotheses(surface: dict, findings: list) -> list[dict]:
             "verify": "active probe: send a unique harmless marker and "
                       "check whether it reflects unescaped",
             "params": reflect_params,
+        })
+    injection_params = sorted(params & INJECTION_PARAMS)
+    if injection_params:
+        hypotheses.append({
+            "id": "error-injection",
+            "title": "Possible database error disclosure (injection surface)",
+            "confidence": 0.4,
+            "evidence": f"Identifier parameter(s): "
+                        f"{', '.join(injection_params)}",
+            "verify": "active probe: a single quote in the parameter "
+                      "and watch for database error signatures",
+            "params": injection_params,
+        })
+    traversal_params = sorted(params & TRAVERSAL_PARAMS)
+    if traversal_params:
+        hypotheses.append({
+            "id": "path-traversal",
+            "title": "Possible path traversal surface",
+            "confidence": 0.4,
+            "evidence": f"File/path parameter(s): "
+                        f"{', '.join(traversal_params)}",
+            "verify": "active probe: a traversal sequence toward a "
+                      "well-known marker file, signature-checked only",
+            "params": traversal_params,
         })
     if surface.get("api_paths"):
         hypotheses.append({
