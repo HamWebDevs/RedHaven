@@ -28,8 +28,9 @@
 - [x] Objective-based orchestration with fresh context per objective
   (dependency graph, declared handoffs, failure isolation with honest
   incomplete-coverage flagging, selective `--objective` runs; v0.7.0)
-- Optional LLM provider (Ollama/LiteLLM) for plan drafting and report
-  write-ups, behind the deterministic checks
+- [x] Optional LLM provider (Ollama / OpenAI-compatible incl. LiteLLM)
+  drafting a labelled AI executive summary from finished findings only,
+  behind the deterministic checks; failure recorded, never fatal (v1.1.0)
 - [x] Web workspace: dashboard, scan form, plan/findings/diff pages, JSON API
   (localhost operator console; live agent-activity streaming over SSE
   with replayable job pages, plus CLI `scan --live`; v0.6.0)

@@ -58,6 +58,10 @@ def build_parser() -> argparse.ArgumentParser:
                    metavar="ID",
                    help="Only run this objective (repeatable; dependencies "
                         "and analysis are included automatically).")
+    p.add_argument("--llm-summary", action="store_true",
+                   help="Draft an AI executive summary with the configured "
+                        "LLM provider (REDHAVEN_LLM_* env). Labelled "
+                        "AI-drafted; deterministic findings unchanged.")
     p.add_argument("--auth-checks", action="store_true",
                    help="Also run authenticated checks with an owner-supplied "
                         "test account from REDHAVEN_TEST_USER / "
@@ -295,6 +299,20 @@ def _dispatch(args: argparse.Namespace) -> int:
                                   timeout=args.timeout, on_event=on_event,
                                   objectives=args.objectives,
                                   auth_credentials=auth_credentials)
+        if args.llm_summary:
+            from .llm import draft_executive_summary
+            config = LlmConfig.from_env()
+            if not config.enabled:
+                print("--llm-summary needs REDHAVEN_LLM_PROVIDER "
+                      "(ollama or openai-compatible) and REDHAVEN_LLM_MODEL "
+                      "set in the environment.")
+                return 2
+            result.summary["llm_summary"] = draft_executive_summary(
+                config, result)
+            record = result.summary["llm_summary"]
+            if record["error"]:
+                print(f"LLM summary unavailable: {record['error']} "
+                      "(engagement completed without it)")
         if args.db and Path(args.db).exists():
             store = EngagementStore(args.db)
             previous = store.latest_for_target(args.target)

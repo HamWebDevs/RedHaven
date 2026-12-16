@@ -26,6 +26,10 @@
 - [x] Knowledge graph of assets/findings (v0.9.0, 69 tests)
 - [x] Authenticated checks with an owner-supplied test account
   (env-only credentials, never recorded; v1.0.0, 72 tests)
+- [x] Optional LLM executive summary (Ollama / OpenAI-compatible,
+  AI-drafted label, findings unchanged; v1.1.0, 77 tests)
+- [x] Pushed to GitHub HamWebDevs/RedHaven (46 files; ci.yml blocked by
+  the app's missing workflows permission — add via web or grant it)
 - [x] Scheduled monitoring with change alerts (v0.5.0, 52 tests)
 - [x] Web workspace (dashboard, scan form, JSON API) and MCP server (v0.4.0, 44 tests)
 - [x] Live agent-activity streaming in the workspace (v0.6.0, 55 tests)

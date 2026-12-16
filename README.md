@@ -1,6 +1,6 @@
 # Redhaven
 
-**Authorised web & WordPress red-team agent — v1.0.0.**
+**Authorised web & WordPress red-team agent — v1.1.0.**
 
 Redhaven takes the architecture that makes tools like Decepticon interesting —
 an orchestrator, specialist agents, an operation plan, evidence and reporting —
@@ -191,12 +191,25 @@ Credentials come from the environment only, live in memory for the run,
 and are never logged, stored or written into reports — a test asserts
 they do not appear in the engagement JSON.
 
-## Optional LLM
+## Optional LLM summary (v1.1.0)
 
-The MVP is deterministic and needs no model. `src/redhaven/llm.py` is the seam
-for a later Ollama / LiteLLM / OpenAI-compatible provider used for plan
-drafting and write-ups. The model will never decide scope and never run
-commands. See `.env.example`.
+Redhaven is deterministic and needs no model. If you configure one, it may
+draft an executive summary from the finished findings — nothing more. It
+never decides scope, never runs commands and never adds findings; its
+output is labelled AI-drafted in the report, and a provider failure is
+recorded while the engagement completes without it.
+
+```bash
+export REDHAVEN_LLM_PROVIDER=ollama            # or openai-compatible
+export REDHAVEN_LLM_MODEL=llama3.1             # your model name
+# export REDHAVEN_LLM_BASE_URL=http://127.0.0.1:11434   # default for ollama
+# export REDHAVEN_LLM_API_KEY=...              # openai-compatible only
+python3 -m redhaven scan scope.json --target https://example.co.uk --llm-summary
+```
+
+OpenAI-compatible covers OpenAI, a LiteLLM proxy, LM Studio and similar
+(`REDHAVEN_LLM_BASE_URL` defaults to `https://api.openai.com/v1`). See
+`.env.example`.
 
 ## Tests
 

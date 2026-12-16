@@ -42,6 +42,23 @@ def render_html(result: EngagementResult) -> str:
   {objectives_html}</table>""" if result.objectives else ""
     next_steps_html = "\n".join(
         f"<li>{html.escape(step)}</li>" for step in result.summary.get("next_steps", []))
+    llm = result.summary.get("llm_summary") or {}
+    if llm.get("text"):
+        paragraphs = "".join(
+            f"<p>{html.escape(part)}</p>"
+            for part in llm["text"].split("\n\n") if part.strip())
+        llm_html = f"""
+  <h2>Executive summary <span class="meta">(AI-drafted by
+  {html.escape(str(llm.get('provider', '')))} /
+  {html.escape(str(llm.get('model', '')))} from the findings below;
+  verify against them)</span></h2>
+  {paragraphs}"""
+    elif llm.get("error"):
+        llm_html = f"""
+  <h2>Executive summary</h2>
+  <p class="meta">AI summary unavailable: {html.escape(str(llm['error']))}</p>"""
+    else:
+        llm_html = ""
     diff = result.summary.get("diff_vs_previous")
     if diff:
         def _items(key: str) -> str:
@@ -129,6 +146,7 @@ def render_html(result: EngagementResult) -> str:
   <p>Critical {counts.get('critical', 0)} · High {counts.get('high', 0)} ·
      Medium {counts.get('medium', 0)} · Low {counts.get('low', 0)} ·
      Info {counts.get('info', 0)} · Requests made {result.summary.get('requests_made', 0)}</p>
+  {llm_html}
 
   <h2>Operation plan</h2>
   <ol>{plan_html}</ol>
