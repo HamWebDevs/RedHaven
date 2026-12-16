@@ -254,3 +254,34 @@ class TlsProbeIntegrationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TlsFalsePositiveTests(unittest.TestCase):
+    def test_direct_tls_failure_is_deferred_not_a_finding(self):
+        # A direct socket can fail through an intercepting proxy while
+        # the HTTPS homepage is healthy (seen live against a
+        # Cloudflare Pages site on 2026-12-16). Judgement waits for
+        # the homepage fetch.
+        from redhaven import agents
+        from redhaven.http_client import SafeHttpClient
+        from redhaven.scope import Scope
+        scope = Scope(name="T", targets=["example.com"],
+                      authorisation_confirmed=True,
+                      authorisation_note="test",
+                      allowed_modes=["passive"], max_requests=50)
+        ctx = agents.AgentContext(
+            scope=scope, client=SafeHttpClient(scope),
+            target="https://example.com")
+        original = agents.tls_certificate
+        original_probe = agents.probe_tls_versions
+        agents.tls_certificate = lambda *a, **k: {
+            "error": "[SSL: WRONG_VERSION_NUMBER] wrong version number"}
+        agents.probe_tls_versions = lambda *a, **k: {}
+        try:
+            agents.ReconAgent()._check_tls(ctx, "example.com", 443)
+        finally:
+            agents.tls_certificate = original
+            agents.probe_tls_versions = original_probe
+        self.assertIn("WRONG_VERSION_NUMBER", ctx.tls_error)
+        self.assertFalse(any(f.title == "TLS handshake failed"
+                             for f in ctx.findings))

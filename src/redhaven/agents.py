@@ -79,6 +79,7 @@ class AgentContext:
     homepage_headers: dict = field(default_factory=dict)
     homepage_redirect_chain: list = field(default_factory=list)
     tls_summary: dict = field(default_factory=dict)
+    tls_error: str = ""
     surface: dict = field(default_factory=dict)
     # Optional live-activity callback: receives one dict per event as it
     # happens (audit, observation, finding). Used by the web workspace SSE
@@ -150,6 +151,21 @@ class ReconAgent:
             ctx.log(self.name, "redirect",
                     f"{hop.status} {hop.from_url} -> {hop.to_url}")
         self._check_redirect_chain(ctx, home)
+        if ctx.tls_error:
+            if home.error or home.status == 0:
+                ctx.finding(
+                    self.name, "TLS handshake failed", "high",
+                    ctx.tls_error,
+                    "Fix the certificate chain/hostname so browsers "
+                    "and clients trust the site.")
+            else:
+                ctx.observe(
+                    self.name, "TLS direct probe inconclusive",
+                    f"Direct TLS handshake failed ({ctx.tls_error}) "
+                    f"but the HTTPS homepage returned {home.status}; "
+                    "this usually means the scanner network "
+                    "intercepts direct sockets. Not counted as a "
+                    "site finding.")
         if home.error:
             if "out-of-scope" not in home.error:
                 ctx.finding(self.name, "Target unreachable", "info",
@@ -247,9 +263,10 @@ class ReconAgent:
         else:
             cert = {"error": "not tested: request budget exhausted"}
         if "error" in cert:
-            ctx.finding(self.name, "TLS handshake failed", "high",
-                        cert["error"],
-                        "Fix the certificate chain/hostname so browsers and clients trust the site.")
+            # Defer judgement until the HTTPS homepage fetch: a direct
+            # socket can fail through intercepting proxies while the
+            # site itself is perfectly healthy over HTTPS.
+            ctx.tls_error = cert["error"]
         else:
             ctx.observe(self.name, "TLS protocol", cert["protocol"])
             ctx.observe(self.name, "Certificate expires", cert["not_after"])
