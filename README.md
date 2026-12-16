@@ -1,6 +1,6 @@
 # Redhaven
 
-**Authorised web & WordPress red-team agent — v1.2.0.**
+**Authorised web & WordPress red-team agent — v1.3.0.**
 
 Redhaven takes the architecture that makes tools like Decepticon interesting —
 an orchestrator, specialist agents, an operation plan, evidence and reporting —
@@ -210,6 +210,20 @@ python3 -m redhaven scan scope.json --target https://example.co.uk --llm-summary
 OpenAI-compatible covers OpenAI, a LiteLLM proxy, LM Studio and similar
 (`REDHAVEN_LLM_BASE_URL` defaults to `https://api.openai.com/v1`). See
 `.env.example`.
+
+## Attack-surface mining and CORS (v1.3.0)
+
+Every scan now maps the surface from the homepage it already fetched —
+no extra requests, so it stays light on old devices: internal/external
+links, query parameters, scripts, API-ish paths (including inline
+`fetch("/api/...")` hints) and forms. Password forms submitting over
+HTTP (high) or posting to another host (medium) are findings.
+
+Approved active runs add two classic bounty checks for any site, not
+just WordPress: a CORS probe (foreign `Origin` reflected back, worse
+with credentials — high) and an `OPTIONS` check for dangerous methods
+(PUT/DELETE/TRACE advertised — medium). The posture score now floors
+at 10 so re-scan improvements stay visible even on very weak sites.
 
 ## Bug bounties (v1.2.0)
 

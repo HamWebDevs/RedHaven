@@ -16,7 +16,14 @@ HOME = """<!DOCTYPE html><html><head>
 <meta name="generator" content="WordPress 6.2.2">
 <link rel="stylesheet" href="/wp-content/themes/demo/style.css?ver=1.0">
 <script src="/wp-content/plugins/contact-form-7/includes/js/index.js?ver=6.2.2"></script>
-</head><body><h1>Redhaven Lab News</h1><p>A deliberately weak test site.</p></body></html>"""
+</head><body><h1>Redhaven Lab News</h1><p>A deliberately weak test site.</p>
+<nav><a href="/news?page=2&cat=local">News</a>
+<a href="/wp-json/wp/v2/posts">API</a>
+<a href="https://example.org/partner">Partner</a></nav>
+<form method="post" action="http://127.0.0.1:8765/wp-login.php">
+<input name="log"><input type="password" name="pwd"></form>
+<script>fetch("/api/orders")</script>
+</body></html>"""
 
 
 class LabHandler(BaseHTTPRequestHandler):
@@ -32,6 +39,10 @@ class LabHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(raw)))
         self.send_header("X-Powered-By", "PHP/7.4.3")
+        origin = self.headers.get("Origin")
+        if origin:  # deliberately weak CORS: reflect anyone, with credentials
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Access-Control-Allow-Credentials", "true")
         self.send_header("Set-Cookie", "session=lab123; Path=/")
         self.end_headers()
         self.wfile.write(raw)
@@ -108,6 +119,12 @@ class LabHandler(BaseHTTPRequestHandler):
             return
         status, body, content_type = routes.get(path, (404, "Not found", "text/plain"))
         self._send(status, body, content_type)
+
+    def do_OPTIONS(self) -> None:  # noqa: N802
+        self.send_response(200)
+        self.send_header("Allow", "GET, POST, PUT, DELETE, OPTIONS")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
 
     def do_POST(self) -> None:  # noqa: N802
         path = self.path.split("?")[0]

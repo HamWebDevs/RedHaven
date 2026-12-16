@@ -109,7 +109,8 @@ class SafeHttpClient:
 
     def fetch(self, url: str, method: str = "GET",
               data: bytes | None = None, cookies: dict | None = None,
-              follow_redirects: bool = True) -> Response:
+              follow_redirects: bool = True,
+              extra_headers: dict | None = None) -> Response:
         self.scope.require_target(url)
         if not self.spend_budget():
             raise ScopeError(
@@ -125,6 +126,8 @@ class SafeHttpClient:
         }
         # Program-required identifying headers (e.g. X-Bug-Bounty: handle).
         headers_out.update(self.scope.identifying_headers)
+        if extra_headers:
+            headers_out.update(extra_headers)
         if data is not None:
             headers_out["Content-Type"] = "application/x-www-form-urlencoded"
         if cookies:

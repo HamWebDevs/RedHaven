@@ -47,7 +47,8 @@ class ObjectiveTests(unittest.TestCase):
                           "assess-wordpress", "analyse"])
         self.assertTrue(all(o.status == "completed"
                             for o in result.objectives))
-        self.assertEqual(result.posture_score, 30)
+        # Lab now also fails CORS/methods/password-form checks: floor score.
+        self.assertEqual(result.posture_score, 10)
         # Requests are attributed per objective and add up.
         self.assertEqual(sum(o.requests_used for o in result.objectives),
                          result.summary["requests_made"])

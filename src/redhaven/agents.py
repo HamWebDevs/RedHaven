@@ -36,6 +36,7 @@ from .models import (
     Observation,
 )
 from .scope import Scope
+from .surface import mine_surface
 from .vulns import load_dataset, match_vulnerabilities
 
 SECURITY_HEADERS = {
@@ -161,6 +162,7 @@ class ReconAgent:
 
         self._check_headers(ctx, home.headers)
         self._check_cookies(ctx, home.headers)
+        self._mine_surface(ctx, home.final_url or ctx.target, home.body)
 
         for path, label in [("/robots.txt", "robots.txt"), ("/sitemap.xml", "sitemap.xml")]:
             resp = ctx.client.fetch(join_url(ctx.target, path))
@@ -194,6 +196,39 @@ class ReconAgent:
                             f"e.g. {mixed[0]}",
                             "Serve every asset over HTTPS; mixed content can be "
                             "tampered with and breaks the padlock.")
+
+    def _mine_surface(self, ctx: AgentContext, base_url: str,
+                      body: str) -> None:
+        """Passive surface map from the homepage already fetched."""
+        surface = mine_surface(base_url, body)
+        ctx.observe(self.name, "Surface: internal links",
+                    str(len(surface["internal_links"])))
+        if surface["parameters"]:
+            ctx.observe(self.name, "Surface: query parameters",
+                        ", ".join(surface["parameters"][:20]))
+        if surface["api_paths"]:
+            ctx.observe(self.name, "Surface: API-ish paths",
+                        ", ".join(surface["api_paths"][:15]))
+        if surface["scripts"]:
+            ctx.observe(self.name, "Surface: scripts",
+                        str(len(surface["scripts"])))
+        base_host = (urlparse(base_url).hostname or "").lower()
+        for form in surface["forms"]:
+            action = form["action"]
+            action_host = (urlparse(action).hostname or "").lower()
+            if form["has_password"] and action.startswith("http://"):
+                ctx.finding(
+                    self.name, "Password form submits over HTTP", "high",
+                    f"Login/password form posts to {action}.",
+                    "Serve the form and its action over HTTPS only.")
+            elif form["has_password"] and action_host not in ("", base_host):
+                ctx.finding(
+                    self.name, "Password form posts to another host",
+                    "medium",
+                    f"Password form action is {action} "
+                    f"(page host {base_host}).",
+                    "Confirm this is your identity provider; otherwise "
+                    "keep credential forms on your own domain.")
 
     def _check_tls(self, ctx: AgentContext, host: str, port: int) -> None:
         """Certificate checks plus TLS version/cipher grading.
@@ -346,6 +381,8 @@ class WebWordPressAgent:
             self._check_login(ctx)
 
         if ctx.mode == "active":
+            self._check_cors(ctx)
+            self._check_methods(ctx)
             self._check_exposures(ctx)
         else:
             ctx.log(self.name, "skip",
@@ -457,6 +494,53 @@ class WebWordPressAgent:
                         "Consider rate limiting, 2FA and (if practical) IP allowlisting "
                         "for wp-admin/wp-login.php.")
 
+    def _check_cors(self, ctx: AgentContext) -> None:
+        """One request with a foreign Origin; reflection + credentials
+        is the classic bounty CORS misconfiguration."""
+        probe_origin = "https://redhaven-cors-probe.example"
+        resp = ctx.client.fetch(
+            ctx.target, extra_headers={"Origin": probe_origin})
+        ctx.log(self.name, "probe", f"GET / (Origin probe) -> {resp.status}")
+        allow_origin = resp.headers.get("access-control-allow-origin", "")
+        allow_credentials = resp.headers.get(
+            "access-control-allow-credentials", "").lower() == "true"
+        if allow_origin == probe_origin and allow_credentials:
+            ctx.finding(
+                self.name, "CORS reflects any origin with credentials",
+                "high",
+                f"Origin {probe_origin} was reflected in "
+                "Access-Control-Allow-Origin with "
+                "Access-Control-Allow-Credentials: true.",
+                "Allowlist trusted origins explicitly; never reflect "
+                "arbitrary origins on credentialed responses.")
+        elif allow_origin == probe_origin:
+            ctx.finding(
+                self.name, "CORS reflects any origin", "medium",
+                f"Origin {probe_origin} was reflected in "
+                "Access-Control-Allow-Origin.",
+                "Allowlist trusted origins explicitly instead of "
+                "reflecting the request Origin.")
+        elif allow_origin == "*" and allow_credentials:
+            ctx.finding(
+                self.name, "CORS wildcard with credentials header", "low",
+                "Access-Control-Allow-Origin: * with "
+                "Access-Control-Allow-Credentials: true (browsers block "
+                "this combination, but it signals a misconfiguration).",
+                "Allowlist trusted origins explicitly.")
+
+    def _check_methods(self, ctx: AgentContext) -> None:
+        resp = ctx.client.fetch(ctx.target, method="OPTIONS")
+        ctx.log(self.name, "probe", f"OPTIONS / -> {resp.status}")
+        allow = resp.headers.get("allow", "")
+        dangerous = [m for m in ("PUT", "DELETE", "TRACE", "CONNECT")
+                     if m in allow.upper()]
+        if dangerous:
+            ctx.finding(
+                self.name, "Dangerous HTTP methods advertised", "medium",
+                f"OPTIONS Allow header lists: {allow}.",
+                "Disable PUT/DELETE/TRACE unless the application "
+                "genuinely needs them, and require authentication.")
+
     def _check_exposures(self, ctx: AgentContext) -> None:
         for path, severity, title, signature, remediation in EXPOSURE_PROBES:
             resp = ctx.client.fetch(join_url(ctx.target, path))
@@ -488,7 +572,9 @@ class AnalystAgent:
             counts[finding.severity] += 1
         # Category-capped deductions: one critical hurts badly, but a pile of
         # low-severity header findings cannot zero an otherwise sound site.
-        caps = {"critical": 40, "high": 30, "medium": 20, "low": 10, "info": 0}
+        # Caps sum to 90, so even a worst-case site keeps a floor of 10
+        # and re-scan improvements stay visible in the score.
+        caps = {"critical": 40, "high": 25, "medium": 15, "low": 10, "info": 0}
         deduction = sum(
             min(caps[sev], counts[sev] * SEVERITY_DEDUCTION[sev]) for sev in counts
         )
