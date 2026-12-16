@@ -1,6 +1,6 @@
 # Redhaven
 
-**Authorised web & WordPress red-team agent — v1.5.0.**
+**Authorised web & WordPress red-team agent — v1.6.0.**
 
 Redhaven takes the architecture that makes tools like Decepticon interesting —
 an orchestrator, specialist agents, an operation plan, evidence and reporting —
@@ -210,6 +210,20 @@ python3 -m redhaven scan scope.json --target https://example.co.uk --llm-summary
 OpenAI-compatible covers OpenAI, a LiteLLM proxy, LM Studio and similar
 (`REDHAVEN_LLM_BASE_URL` defaults to `https://api.openai.com/v1`). See
 `.env.example`.
+
+## Campaign mode (v1.6.0)
+
+Assess every concrete target in a scope in one command — all your
+sites, or a bounty program's named hosts — and reason across them:
+weakest target, severity totals, and shared weaknesses where one fix
+lifts several sites. Wildcard entries are never auto-expanded;
+discovered hosts still need an operator decision first. One failing
+target never kills the sweep.
+
+```bash
+python3 -m redhaven campaign scope.json --out campaign.json
+python3 -m redhaven campaign scope.json --mode active --approve-active
+```
 
 ## Deeper verification and proof packs (v1.5.0)
 

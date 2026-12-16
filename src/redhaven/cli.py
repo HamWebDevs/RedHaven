@@ -72,6 +72,18 @@ def build_parser() -> argparse.ArgumentParser:
                         "REDHAVEN_TEST_PASSWORD environment variables "
                         "(never stored or recorded).")
 
+    p = sub.add_parser("campaign",
+                       help="Assess every concrete target in a scope "
+                            "and reason across them.")
+    p.add_argument("scope")
+    p.add_argument("--mode", choices=["passive", "active"],
+                   default="passive")
+    p.add_argument("--approve-active", action="store_true",
+                   help="Explicitly approve active probes for this run.")
+    p.add_argument("--out", default="",
+                   help="Write campaign JSON summary here.")
+    p.add_argument("--timeout", type=float, default=8.0)
+
     sub.add_parser("agents", help="List the specialist agent roster.")
 
     p = sub.add_parser("history", help="List stored engagements.")
@@ -387,6 +399,40 @@ def _dispatch(args: argparse.Namespace) -> int:
         print(f"Scope OK: '{scope.name}' targets={scope.targets} "
               f"modes={scope.allowed_modes} max_requests={scope.max_requests}")
         return 0
+
+    if args.command == "campaign":
+        from .campaign import run_campaign
+        campaign = run_campaign(scope, mode=args.mode,
+                                approve_active=args.approve_active,
+                                timeout=args.timeout)
+        print(f"Campaign — {scope.name} ({args.mode})")
+        for r in campaign.results:
+            counts = r.summary.get("counts", {})
+            print(f"  {r.posture_score:>3}/100  {r.target}  "
+                  f"({len(r.findings)} findings, "
+                  f"{counts.get('critical', 0)} critical, "
+                  f"{counts.get('high', 0)} high)")
+        for wildcard in campaign.skipped_wildcards:
+            print(f"  skipped wildcard {wildcard} "
+                  "(discover hosts first; never auto-expanded)")
+        for error in campaign.errors:
+            print(f"  error {error['target']}: {error['error']}")
+        shared = campaign.shared_findings()
+        if shared:
+            print("\nShared weaknesses (one fix, several sites):")
+            for entry in shared[:10]:
+                print(f"  [{entry['severity']}] {entry['title']} "
+                      f"— {entry['target_count']} targets")
+        weakest = campaign.weakest
+        if weakest:
+            print(f"\nWeakest target: {weakest.target} "
+                  f"({weakest.posture_score}/100)")
+        if args.out:
+            Path(args.out).write_text(
+                json.dumps(campaign.to_dict(), indent=2) + "\n",
+                encoding="utf-8")
+            print(f"Wrote {args.out}")
+        return 0 if campaign.results else 1
 
     orchestrator = Orchestrator(scope)
 
