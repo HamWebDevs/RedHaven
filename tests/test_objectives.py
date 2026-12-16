@@ -44,7 +44,8 @@ class ObjectiveTests(unittest.TestCase):
             on_event=events.append)
         self.assertEqual([o.id for o in result.objectives],
                          ["validate-scope", "map-surface",
-                          "assess-wordpress", "analyse"])
+                          "assess-wordpress", "assess-autonomous",
+                          "analyse"])
         self.assertTrue(all(o.status == "completed"
                             for o in result.objectives))
         # Lab now also fails CORS/methods/password-form checks: floor score.
@@ -56,8 +57,8 @@ class ObjectiveTests(unittest.TestCase):
         # Handoffs are audit-logged; objective events stream in order.
         self.assertTrue(any(a.action == "handoff" for a in result.audit))
         kinds = [e["kind"] for e in events]
-        self.assertEqual(kinds.count("objective_started"), 4)
-        self.assertEqual(kinds.count("objective_completed"), 4)
+        self.assertEqual(kinds.count("objective_started"), 5)
+        self.assertEqual(kinds.count("objective_completed"), 5)
         self.assertEqual([e["seq"] for e in events],
                          list(range(1, len(events) + 1)))
         self.assertTrue(all("objective_id" in e for e in events))

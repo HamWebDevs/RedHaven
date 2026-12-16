@@ -37,6 +37,10 @@
 - [x] Surface mining (links/params/forms/scripts/API paths, password-form
   findings) + active CORS reflection and HTTP methods checks; score
   floor of 10 (v1.3.0, 89 tests)
+- [x] Built-in local brain + autonomous agent objective: hypotheses with
+  confidence, attack-path chaining, risk ranking, safe verification
+  probes (open redirect, reflected marker, host header), offline
+  `brain` command (v1.4.0, 94 tests)
 - [x] Scheduled monitoring with change alerts (v0.5.0, 52 tests)
 - [x] Web workspace (dashboard, scan form, JSON API) and MCP server (v0.4.0, 44 tests)
 - [x] Live agent-activity streaming in the workspace (v0.6.0, 55 tests)

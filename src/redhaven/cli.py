@@ -136,6 +136,11 @@ def build_parser() -> argparse.ArgumentParser:
                    default="hackerone")
     p.add_argument("--out", default="", help="Write here instead of stdout.")
 
+    p = sub.add_parser("brain",
+                       help="Run the built-in local brain over a JSON "
+                            "report (offline, no model).")
+    p.add_argument("report", help="A Redhaven JSON report file.")
+
     p = sub.add_parser("graph",
                        help="Knowledge graph of targets, components and findings.")
     p.add_argument("--db", default="redhaven.db")
@@ -318,6 +323,35 @@ def _dispatch(args: argparse.Namespace) -> int:
         for name in found["excluded"]:
             print(f"  {name}")
         print("Nothing was scanned. Assess targets one at a time.")
+        return 0
+
+    if args.command == "brain":
+        from types import SimpleNamespace
+        from .brain import analyse as brain_analyse
+        data = json.loads(Path(args.report).read_text(encoding="utf-8"))
+        findings = [SimpleNamespace(**f) for f in data.get("findings", [])]
+        surface = {"parameters": [], "api_paths": []}
+        for obs in data.get("observations", []):
+            if obs.get("label") == "Surface: query parameters":
+                surface["parameters"] = [p.strip() for p in
+                                         obs["value"].split(",")]
+            if obs.get("label") == "Surface: API-ish paths":
+                surface["api_paths"] = [p.strip() for p in
+                                        obs["value"].split(",")]
+        brain = brain_analyse(surface, findings)
+        print(f"Local brain ({brain['engine']})")
+        print("\nHypotheses:")
+        for h in brain["hypotheses"]:
+            print(f"  [{h['confidence']:.0%}] {h['title']} — "
+                  f"{h['evidence']}")
+            print(f"       verify: {h['verify']}")
+        print("\nAttack paths:")
+        for p in brain["attack_paths"]:
+            state = "complete" if p["complete"] else "partial"
+            print(f"  {p['name']} ({state}): {p['advice']}")
+        print("\nRisk ranking:")
+        for r in brain["risk_ranking"]:
+            print(f"  {r['risk_score']:>3}  [{r['severity']}] {r['title']}")
         return 0
 
     if args.command == "export":

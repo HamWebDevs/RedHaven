@@ -36,6 +36,7 @@ from .models import (
     Observation,
 )
 from .scope import Scope
+from .brain import analyse as brain_analyse
 from .surface import mine_surface
 from .vulns import load_dataset, match_vulnerabilities
 
@@ -78,6 +79,7 @@ class AgentContext:
     homepage_headers: dict = field(default_factory=dict)
     homepage_redirect_chain: list = field(default_factory=list)
     tls_summary: dict = field(default_factory=dict)
+    surface: dict = field(default_factory=dict)
     # Optional live-activity callback: receives one dict per event as it
     # happens (audit, observation, finding). Used by the web workspace SSE
     # stream; the CLI/MCP/monitor paths leave it unset.
@@ -201,6 +203,7 @@ class ReconAgent:
                       body: str) -> None:
         """Passive surface map from the homepage already fetched."""
         surface = mine_surface(base_url, body)
+        ctx.surface = surface
         ctx.observe(self.name, "Surface: internal links",
                     str(len(surface["internal_links"])))
         if surface["parameters"]:
@@ -551,6 +554,92 @@ class WebWordPressAgent:
                             remediation)
 
 
+class AutonomousAgent:
+    """The built-in brain at work: form hypotheses from the surface and
+    findings so far, then (active mode only) verify them with safe,
+    non-destructive probes. Adapts to what earlier agents found."""
+
+    name = "autonomous"
+    role = "Local brain: hypotheses, attack paths, verification probes"
+
+    def run(self, ctx: AgentContext) -> None:
+        ctx.log(self.name, "start",
+                "Local brain reasoning over surface and findings")
+        brain = brain_analyse(ctx.surface, ctx.findings)
+        ctx.surface = {**ctx.surface, "brain": brain}
+        for hypothesis in brain["hypotheses"]:
+            ctx.observe(
+                self.name, f"Hypothesis: {hypothesis['title']}",
+                f"confidence {hypothesis['confidence']:.0%} — "
+                f"{hypothesis['evidence']}; verify: {hypothesis['verify']}")
+        for path in brain["attack_paths"]:
+            if path["complete"]:
+                ctx.observe(self.name, f"Attack path: {path['name']}",
+                            path["advice"])
+        if ctx.mode != "active":
+            ctx.log(self.name, "skip",
+                    "Verification probes skipped: passive mode "
+                    "(active needs approval).")
+            return
+        for hypothesis in brain["hypotheses"]:
+            if hypothesis["id"] == "open-redirect":
+                self._verify_open_redirect(ctx, hypothesis["params"])
+            elif hypothesis["id"] == "reflected-input":
+                self._verify_reflection(ctx, hypothesis["params"])
+        self._verify_host_header(ctx)
+
+    def _verify_open_redirect(self, ctx, params) -> None:
+        from urllib.parse import quote
+        for param in params[:3]:
+            probe = (f"{ctx.target.rstrip('/')}/?{param}="
+                     f"{quote('https://redhaven-redirect-probe.example/', safe='')}")
+            resp = ctx.client.fetch(probe, follow_redirects=False)
+            location = resp.headers.get("location", "")
+            ctx.log(self.name, "probe",
+                    f"GET /?{param}=<external> -> {resp.status}")
+            if "redhaven-redirect-probe.example" in location:
+                ctx.finding(
+                    self.name, f"Open redirect via '{param}' parameter",
+                    "medium",
+                    f"GET /?{param}=https://redhaven-redirect-probe.example/ "
+                    f"redirected to {location}.",
+                    "Allowlist redirect destinations to relative paths "
+                    "or trusted hosts.")
+
+    def _verify_reflection(self, ctx, params) -> None:
+        marker = "redhavenMarker7f3a"
+        for param in params[:3]:
+            probe = f"{ctx.target.rstrip('/')}/?{param}={marker}"
+            resp = ctx.client.fetch(probe)
+            ctx.log(self.name, "probe",
+                    f"GET /?{param}=<marker> -> {resp.status}")
+            if marker in resp.body:
+                ctx.finding(
+                    self.name,
+                    f"Input reflected in page via '{param}' parameter",
+                    "low",
+                    f"Harmless marker sent in '{param}' reflected in "
+                    "the response body. Confirm output encoding in "
+                    "context before treating as XSS.",
+                    "Context-encode all reflected input; add a CSP.")
+
+    def _verify_host_header(self, ctx) -> None:
+        probe_host = "redhaven-host-probe.example"
+        resp = ctx.client.fetch(ctx.target,
+                                extra_headers={"Host": probe_host},
+                                follow_redirects=False)
+        ctx.log(self.name, "probe", f"GET / (Host probe) -> {resp.status}")
+        location = resp.headers.get("location", "")
+        if probe_host in location or probe_host in resp.body:
+            ctx.finding(
+                self.name, "Host header reflected by application",
+                "medium",
+                f"Forged Host {probe_host} appeared in the response"
+                + (f" Location: {location}." if location else " body."),
+                "Validate Host against an allowlist; do not build "
+                "URLs from the Host header.")
+
+
 class AnalystAgent:
     name = "analyst"
     role = "Deduplication, posture score and prioritised next steps"
@@ -749,5 +838,6 @@ class AuthenticatedAgent:
                         "section present on profile page")
 
 
-AGENT_ROSTER = [ReconAgent, WebWordPressAgent, AnalystAgent,
+AGENT_ROSTER = [ReconAgent, WebWordPressAgent, AutonomousAgent,
+                AnalystAgent,
                 AuthenticatedAgent]

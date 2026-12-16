@@ -74,6 +74,26 @@ def render_html(result: EngagementResult) -> str:
   <h3>Still present</h3><ul>{_items('persisting_findings')}</ul>"""
     else:
         diff_html = ""
+    brain = result.summary.get("brain") or {}
+    if brain.get("hypotheses") or brain.get("attack_paths"):
+        hyp = "".join(
+            f"<li><strong>{html.escape(h['title'])}</strong> "
+            f"({h['confidence']:.0%} confidence) — "
+            f"{html.escape(h['evidence'])}. Verify: "
+            f"{html.escape(h['verify'])}.</li>"
+            for h in brain.get("hypotheses", []))
+        paths = "".join(
+            f"<li><strong>{html.escape(p['name'])}</strong>"
+            f"{' (complete chain)' if p['complete'] else ' (partial)'}"
+            f" — {html.escape(p['advice'])}</li>"
+            for p in brain.get("attack_paths", []))
+        brain_html = f"""
+  <h2>Local brain analysis <span class="meta">(built-in deterministic
+  reasoning, no model; hypotheses until verified)</span></h2>
+  <h3>Hypotheses</h3><ul>{hyp or '<li>None</li>'}</ul>
+  <h3>Attack paths</h3><ul>{paths or '<li>None</li>'}</ul>"""
+    else:
+        brain_html = ""
     chain = result.summary.get("redirect_chain") or []
     if chain:
         hops = "".join(
@@ -158,6 +178,7 @@ def render_html(result: EngagementResult) -> str:
   <h2>Prioritised next steps</h2>
   <ol>{next_steps_html}</ol>
   {diff_html}
+  {brain_html}
 
   {chain_html}
   {tls_html}

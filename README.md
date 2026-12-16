@@ -1,6 +1,6 @@
 # Redhaven
 
-**Authorised web & WordPress red-team agent — v1.3.0.**
+**Authorised web & WordPress red-team agent — v1.4.0.**
 
 Redhaven takes the architecture that makes tools like Decepticon interesting —
 an orchestrator, specialist agents, an operation plan, evidence and reporting —
@@ -210,6 +210,39 @@ python3 -m redhaven scan scope.json --target https://example.co.uk --llm-summary
 OpenAI-compatible covers OpenAI, a LiteLLM proxy, LM Studio and similar
 (`REDHAVEN_LLM_BASE_URL` defaults to `https://api.openai.com/v1`). See
 `.env.example`.
+
+## Built-in local brain and autonomous agent (v1.4.0)
+
+Redhaven now ships its own local brain — a deterministic reasoning
+engine inside the tool, no model download, no API key, light enough
+for old hardware. A new `assess-autonomous` objective adapts to what
+earlier agents found:
+
+- **Hypotheses with confidence** from the surface map (open redirect,
+  reflected input, API surface, session-cookie risk), each with the
+  exact verification step.
+- **Attack-path chaining**: findings are linked into paths such as
+  credential attack (enumerated usernames + public login), session
+  theft (credentialed CORS + weak cookies) and secrets-to-compromise
+  (exposed .env + XML-RPC), marked complete or partial.
+- **Risk ranking** by exploitability x impact, worst first.
+- **Safe verification probes** in approved active mode: open-redirect
+  parameters are pointed at a probe domain, input parameters get a
+  harmless unique marker to test reflection, and a forged Host header
+  checks for host-header reflection. Non-destructive, budget-charged,
+  rate-limited like everything else.
+
+The brain also runs offline over any past report:
+
+```bash
+python3 -m redhaven brain reports/redhaven-....json
+```
+
+The optional Ollama/OpenAI-compatible LLM remains available for
+drafting summaries on top; the brain itself never needs one. Scope
+enforcement stays — that is what makes testing your own sites and
+bounty programs legitimate — but within your authorised scope the
+agent now reasons, adapts and verifies on its own.
 
 ## Attack-surface mining and CORS (v1.3.0)
 

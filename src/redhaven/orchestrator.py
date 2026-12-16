@@ -18,7 +18,8 @@ from __future__ import annotations
 from typing import Callable
 
 from .agents import (AgentContext, AnalystAgent, AuthenticatedAgent,
-                     ReconAgent, WebWordPressAgent)
+                     AutonomousAgent, ReconAgent, WebWordPressAgent)
+from .brain import analyse as brain_analyse
 from .http_client import SafeHttpClient
 from .models import EngagementResult, Objective, PlanStep, utc_now
 from .scope import Scope
@@ -26,7 +27,7 @@ from .scope import Scope
 # Objective ids, in dependency order. "analyse" always runs last so a
 # selective run still produces a score and prioritised next steps.
 OBJECTIVE_IDS = ("validate-scope", "map-surface", "assess-wordpress",
-                 "assess-authenticated", "analyse")
+                 "assess-autonomous", "assess-authenticated", "analyse")
 
 
 class Orchestrator:
@@ -78,6 +79,18 @@ class Orchestrator:
                                  "applicable check either ran or was "
                                  "audit-logged as skipped."),
         ]
+        graph.append(Objective(
+            id="assess-autonomous",
+            title="Local brain: hypotheses and attack paths from the "
+                  "surface and findings"
+                  + ("; safe verification probes (open redirect, "
+                     "reflected input, host header)."
+                     if mode == "active" else "."),
+            agent=AutonomousAgent.name, mode=mode,
+            depends_on=["assess-wordpress"],
+            inputs=["surface", "findings_so_far"],
+            success_criteria="Hypotheses ranked with confidence; "
+                             "active probes confirm or clear them."))
         if authenticated:
             graph.append(Objective(
                 id="assess-authenticated",
@@ -94,7 +107,8 @@ class Orchestrator:
                 title="Dedupe findings, posture score, prioritised "
                       "remediation.",
                 agent=AnalystAgent.name, mode=mode,
-                depends_on=["map-surface", "assess-wordpress"]
+                depends_on=["map-surface", "assess-wordpress",
+                            "assess-autonomous"]
                 + (["assess-authenticated"] if authenticated else []),
                 inputs=["findings", "observations"],
                 success_criteria="Findings deduplicated and scored; "
@@ -223,6 +237,8 @@ class Orchestrator:
                     ReconAgent().run(ctx)
                 elif objective.id == "assess-wordpress":
                     WebWordPressAgent().run(ctx)
+                elif objective.id == "assess-autonomous":
+                    AutonomousAgent().run(ctx)
                 elif objective.id == "assess-authenticated":
                     assert auth_credentials is not None
                     AuthenticatedAgent().run(ctx, *auth_credentials)
@@ -239,7 +255,14 @@ class Orchestrator:
             objective.requests_used = client.requests_made - requests_before
             objective.findings = len(ctx.findings)
             objective.observations = len(ctx.observations)
-            if objective.id != "analyse":
+            if objective.id == "assess-autonomous":
+                # Its context started with findings-so-far as input;
+                # only the probes' new findings join the collection.
+                known = {f.id for f in collected_findings}
+                collected_findings.extend(
+                    f for f in ctx.findings if f.id not in known)
+                collected_observations.extend(ctx.observations)
+            elif objective.id != "analyse":
                 collected_findings.extend(ctx.findings)
                 collected_observations.extend(ctx.observations)
             ctx.emit(
@@ -293,6 +316,9 @@ class Orchestrator:
                                if recon_ctx else []),
             "tls": recon_ctx.tls_summary if recon_ctx else {},
             "objectives": {o.id: o.status for o in graph},
+            "brain": brain_analyse(
+                recon_ctx.surface if recon_ctx else {},
+                result.findings),
             "incomplete": bool(incomplete),
         }
         result.finished_at = utc_now()
@@ -326,6 +352,11 @@ class Orchestrator:
                 ctx.homepage_redirect_chain = list(
                     recon.homepage_redirect_chain)
                 ctx.tls_summary = dict(recon.tls_summary)
+        elif objective.id == "assess-autonomous":
+            recon = contexts.get("map-surface")
+            if recon is not None:
+                ctx.surface = dict(recon.surface)
+            ctx.findings = list(findings)
         elif objective.id == "analyse":
             ctx.findings = list(findings)
             ctx.observations = list(observations)

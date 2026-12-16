@@ -18,6 +18,7 @@ HOME = """<!DOCTYPE html><html><head>
 <script src="/wp-content/plugins/contact-form-7/includes/js/index.js?ver=6.2.2"></script>
 </head><body><h1>Redhaven Lab News</h1><p>A deliberately weak test site.</p>
 <nav><a href="/news?page=2&cat=local">News</a>
+<a href="/?next=/news">Continue</a> <a href="/?q=local">Search</a>
 <a href="/wp-json/wp/v2/posts">API</a>
 <a href="https://example.org/partner">Partner</a></nav>
 <form method="post" action="http://127.0.0.1:8765/wp-login.php">
@@ -55,6 +56,20 @@ class LabHandler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:  # noqa: N802
         path = self.path.split("?")[0]
+        query = urllib.parse.parse_qs(
+            urllib.parse.urlparse(self.path).query)
+        # Deliberately weak autonomous-probe fixtures.
+        if "next" in query:  # open redirect
+            self._redirect(302, query["next"][0])
+            return
+        if "q" in query:  # reflected input, unescaped
+            self._send(200, f"<html><body>Results for {query['q'][0]}"
+                            "</body></html>")
+            return
+        host = self.headers.get("Host", "")
+        if "redhaven-host-probe" in host:  # host header reflection
+            self._send(200, f"<html><body>Welcome to {host}</body></html>")
+            return
         port = self.server.server_address[1]
         # Redirect fixtures for redirect-chain analysis. The homepage chain
         # is deliberately imperfect: a temporary hop, then a permanent one.
