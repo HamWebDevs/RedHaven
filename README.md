@@ -1,6 +1,6 @@
 # Redhaven
 
-**Authorised web & WordPress red-team agent — v1.1.0.**
+**Authorised web & WordPress red-team agent — v1.2.0.**
 
 Redhaven takes the architecture that makes tools like Decepticon interesting —
 an orchestrator, specialist agents, an operation plan, evidence and reporting —
@@ -210,6 +210,56 @@ python3 -m redhaven scan scope.json --target https://example.co.uk --llm-summary
 OpenAI-compatible covers OpenAI, a LiteLLM proxy, LM Studio and similar
 (`REDHAVEN_LLM_BASE_URL` defaults to `https://api.openai.com/v1`). See
 `.env.example`.
+
+## Bug bounties (v1.2.0)
+
+Shaped for programs like HackerOne and Bugcrowd, with the program's rules
+enforced by the scope file rather than your memory:
+
+```bash
+# 1. Generate a program scope (wildcards, exclusions, rate limit, handle)
+python3 -m redhaven bounty init --program "Example Co" --platform HackerOne \
+  --target "*.example.com" --target example.com \
+  --out-of-scope admin.example.com --handle yourhandle
+
+# 2. Read the policy, fill in authorisation_note, confirm, validate
+python3 -m redhaven validate-scope bounty-scope.json
+
+# 3. Passive subdomain discovery, filtered through your scope
+python3 -m redhaven bounty subdomains bounty-scope.json --domain example.com
+
+# 4. Assess one in-scope target at a time
+python3 -m redhaven scan bounty-scope.json --target https://www.example.com
+
+# 5. Export submission-ready drafts (verify and reproduce before submitting)
+python3 -m redhaven export reports/redhaven-....json --format hackerone
+python3 -m redhaven export reports/redhaven-....json --format csv
+```
+
+Scope files now support `out_of_scope` exclusions (they win over wildcard
+targets), `requests_per_minute` rate limiting, and `identifying_headers`
+such as `X-Bug-Bounty: yourhandle` sent on every request. Active probes
+stay off unless the policy allows them (`--allow-active` at init, plus
+`--approve-active` per run). Discovered subdomains are never scanned
+automatically.
+
+## Old devices and Termux
+
+Redhaven is Python standard library only — no pip installs, no build step,
+sequential requests, small memory footprint. It runs on old laptops,
+Raspberry Pi-class hardware and non-rooted Android via Termux:
+
+```bash
+pkg install python git        # Termux
+git clone https://github.com/HamWebDevs/RedHaven
+cd RedHaven
+PYTHONPATH=src python3 -m redhaven scan scope.json \
+  --target https://example.co.uk --low-resource
+```
+
+`--low-resource` uses 15-second timeouts for slow connections, caps the
+request budget at 40 and disables the LLM summary. The web workspace and
+knowledge graph are optional extras; the CLI alone is the full scanner.
 
 ## Tests
 

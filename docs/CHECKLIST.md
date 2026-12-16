@@ -30,6 +30,10 @@
   AI-drafted label, findings unchanged; v1.1.0, 77 tests)
 - [x] Pushed to GitHub HamWebDevs/RedHaven (46 files; ci.yml blocked by
   the app's missing workflows permission — add via web or grant it)
+- [x] Bug-bounty pack: program scope generator, out-of-scope exclusions,
+  rate limiting, identifying headers, crt.sh subdomain discovery filtered
+  through scope, HackerOne/CSV draft exports (v1.2.0, 85 tests)
+- [x] Old-device profile: --low-resource, Termux instructions (v1.2.0)
 - [x] Scheduled monitoring with change alerts (v0.5.0, 52 tests)
 - [x] Web workspace (dashboard, scan form, JSON API) and MCP server (v0.4.0, 44 tests)
 - [x] Live agent-activity streaming in the workspace (v0.6.0, 55 tests)

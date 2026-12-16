@@ -88,6 +88,17 @@ class SafeHttpClient:
         self.scope = scope
         self.timeout = timeout
         self.requests_made = 0
+        self._last_request_at = 0.0
+
+    def _respect_rate_limit(self) -> None:
+        rpm = self.scope.requests_per_minute
+        if rpm <= 0:
+            return
+        interval = 60.0 / rpm
+        wait = self._last_request_at + interval - time.monotonic()
+        if wait > 0:
+            time.sleep(wait)
+        self._last_request_at = time.monotonic()
 
     def spend_budget(self, units: int = 1) -> bool:
         """Charge the request budget; False (and no charge) if it would exceed."""
@@ -112,6 +123,8 @@ class SafeHttpClient:
             "User-Agent": f"Redhaven/{__version__} (authorised security assessment)",
             "Accept": "text/html,application/json,text/plain,*/*;q=0.5",
         }
+        # Program-required identifying headers (e.g. X-Bug-Bounty: handle).
+        headers_out.update(self.scope.identifying_headers)
         if data is not None:
             headers_out["Content-Type"] = "application/x-www-form-urlencoded"
         if cookies:
@@ -119,6 +132,7 @@ class SafeHttpClient:
                 f"{name}={value}" for name, value in cookies.items())
         request = urllib.request.Request(
             url, data=data, headers=headers_out, method=method)
+        self._respect_rate_limit()
         started = time.monotonic()
 
         def elapsed() -> int:

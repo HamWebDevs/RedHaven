@@ -26,6 +26,11 @@ class Scope:
     allowed_modes: list[str] = field(default_factory=lambda: ["passive"])
     expires_at: str = ""
     max_requests: int = 60
+    # Bug-bounty program rules (all optional):
+    out_of_scope: list[str] = field(default_factory=list)  # exclusions win
+    requests_per_minute: int = 0       # 0 = no extra rate limit
+    identifying_headers: dict = field(default_factory=dict)
+    program: dict = field(default_factory=dict)  # platform/name/url notes
 
     @classmethod
     def load(cls, path: str | Path) -> "Scope":
@@ -38,6 +43,12 @@ class Scope:
             allowed_modes=[str(m).lower() for m in data.get("allowed_modes", ["passive"])],
             expires_at=str(data.get("expires_at", "")),
             max_requests=int(data.get("max_requests", 60)),
+            out_of_scope=[str(t) for t in data.get("out_of_scope", [])],
+            requests_per_minute=int(data.get("requests_per_minute", 0)),
+            identifying_headers={
+                str(k): str(v)
+                for k, v in (data.get("identifying_headers") or {}).items()},
+            program=dict(data.get("program") or {}),
         )
         scope.validate()
         return scope
@@ -57,6 +68,13 @@ class Scope:
             raise ScopeError(f"Unknown mode(s) in scope: {', '.join(sorted(bad_modes))}")
         if self.max_requests < 1 or self.max_requests > 500:
             raise ScopeError("max_requests must be between 1 and 500.")
+        if self.requests_per_minute < 0 or self.requests_per_minute > 600:
+            raise ScopeError("requests_per_minute must be between 0 and 600.")
+        for header in self.identifying_headers:
+            if header.lower() in {"host", "cookie", "authorization",
+                                  "content-length"}:
+                raise ScopeError(
+                    f"identifying_headers may not set {header!r}.")
         if self.expires_at:
             try:
                 expiry = date.fromisoformat(self.expires_at)
@@ -84,6 +102,9 @@ class Scope:
             return False
         host = parsed.hostname.lower()
         port = parsed.port
+        for entry in self.out_of_scope:
+            if self._entry_matches(entry, host, port):
+                return False
         for entry in self.targets:
             if self._entry_matches(entry, host, port):
                 return True

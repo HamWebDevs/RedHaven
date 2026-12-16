@@ -62,6 +62,10 @@ def build_parser() -> argparse.ArgumentParser:
                    help="Draft an AI executive summary with the configured "
                         "LLM provider (REDHAVEN_LLM_* env). Labelled "
                         "AI-drafted; deterministic findings unchanged.")
+    p.add_argument("--low-resource", action="store_true",
+                   help="Old-device profile: 15s timeouts, request budget "
+                        "capped at 40, no LLM summary. Sequential and "
+                        "light enough for Termux / old laptops.")
     p.add_argument("--auth-checks", action="store_true",
                    help="Also run authenticated checks with an owner-supplied "
                         "test account from REDHAVEN_TEST_USER / "
@@ -98,6 +102,39 @@ def build_parser() -> argparse.ArgumentParser:
                    help="Merge a refreshed dataset JSON into the bundled one.")
     p.add_argument("--out", metavar="FILE",
                    help="Write the merged dataset here (default: bundled path).")
+
+    p = sub.add_parser("bounty",
+                       help="Bug-bounty helpers: program scope, subdomains.")
+    bounty_sub = p.add_subparsers(dest="bounty_command", required=True)
+    bp = bounty_sub.add_parser(
+        "init", help="Generate a scope file shaped for a bounty program.")
+    bp.add_argument("--program", required=True)
+    bp.add_argument("--target", action="append", required=True,
+                    help="In-scope target, repeatable. Wildcards allowed, "
+                         "e.g. '*.example.com'.")
+    bp.add_argument("--out-of-scope", action="append", default=[],
+                    help="Excluded target, repeatable. Exclusions win.")
+    bp.add_argument("--platform", default="")
+    bp.add_argument("--program-url", default="")
+    bp.add_argument("--handle", default="",
+                    help="Researcher handle, sent as X-Bug-Bounty header.")
+    bp.add_argument("--requests-per-minute", type=int, default=30)
+    bp.add_argument("--allow-active", action="store_true",
+                    help="Only if the program policy allows active testing.")
+    bp.add_argument("--out", default="bounty-scope.json")
+    bp = bounty_sub.add_parser(
+        "subdomains",
+        help="Passive subdomain discovery (certificate transparency), "
+             "filtered through the scope. Nothing is scanned.")
+    bp.add_argument("scope")
+    bp.add_argument("--domain", required=True)
+
+    p = sub.add_parser("export",
+                       help="Export a JSON report as bounty-ready drafts.")
+    p.add_argument("report", help="A Redhaven JSON report file.")
+    p.add_argument("--format", choices=["hackerone", "csv"],
+                   default="hackerone")
+    p.add_argument("--out", default="", help="Write here instead of stdout.")
 
     p = sub.add_parser("graph",
                        help="Knowledge graph of targets, components and findings.")
@@ -254,6 +291,53 @@ def _dispatch(args: argparse.Namespace) -> int:
             print(graph_summary(graph))
         return 0
 
+    if args.command == "bounty":
+        from .bounty import bounty_scope_template, discover_subdomains
+        if args.bounty_command == "init":
+            template = bounty_scope_template(
+                args.program, args.target, platform=args.platform,
+                program_url=args.program_url, handle=args.handle,
+                out_of_scope=args.out_of_scope,
+                requests_per_minute=args.requests_per_minute,
+                allow_active=args.allow_active)
+            Path(args.out).write_text(
+                json.dumps(template, indent=2) + "\n", encoding="utf-8")
+            print(f"Wrote {args.out}. Read the program policy, fill in "
+                  "authorisation_note and set authorisation_confirmed "
+                  "before scanning.")
+            return 0
+        scope = Scope.load(args.scope)
+        found = discover_subdomains(scope, args.domain)
+        if found["error"]:
+            print(found["error"])
+            return 1
+        print(f"In scope ({len(found['in_scope'])}):")
+        for name in found["in_scope"]:
+            print(f"  https://{name}")
+        print(f"Excluded by scope ({len(found['excluded'])}):")
+        for name in found["excluded"]:
+            print(f"  {name}")
+        print("Nothing was scanned. Assess targets one at a time.")
+        return 0
+
+    if args.command == "export":
+        from types import SimpleNamespace
+        from .bounty import export_csv, export_hackerone_markdown
+        data = json.loads(Path(args.report).read_text(encoding="utf-8"))
+        result = SimpleNamespace(
+            engagement=data.get("engagement", ""),
+            target=data.get("target", ""),
+            posture_score=data.get("posture_score", 0),
+            findings=[SimpleNamespace(**f) for f in data.get("findings", [])])
+        text = (export_csv(result) if args.format == "csv"
+                else export_hackerone_markdown(result))
+        if args.out:
+            Path(args.out).write_text(text, encoding="utf-8")
+            print(f"Wrote {args.out}")
+        else:
+            print(text)
+        return 0
+
     scope = Scope.load(args.scope)
 
     if args.command == "validate-scope":
@@ -284,6 +368,13 @@ def _dispatch(args: argparse.Namespace) -> int:
                 devnull = os.open(os.devnull, os.O_WRONLY)
                 os.dup2(devnull, sys.stdout.fileno())
         on_event = _live if args.live else None
+        timeout = args.timeout
+        if args.low_resource:
+            timeout = max(timeout, 15.0)
+            scope.max_requests = min(scope.max_requests, 40)
+            args.llm_summary = False
+            print("Low-resource profile: 15s timeouts, budget capped at "
+                  f"{scope.max_requests} requests, LLM summary off.")
         auth_credentials = None
         if args.auth_checks:
             user = os.environ.get("REDHAVEN_TEST_USER", "")
@@ -296,7 +387,7 @@ def _dispatch(args: argparse.Namespace) -> int:
             auth_credentials = (user, password)
         result = orchestrator.run(args.target, mode=args.mode,
                                   approve_active=args.approve_active,
-                                  timeout=args.timeout, on_event=on_event,
+                                  timeout=timeout, on_event=on_event,
                                   objectives=args.objectives,
                                   auth_credentials=auth_credentials)
         if args.llm_summary:
