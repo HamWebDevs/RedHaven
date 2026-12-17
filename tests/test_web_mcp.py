@@ -83,6 +83,9 @@ class WorkspaceTests(unittest.TestCase):
         self.assertIn("/engagement/", final)
         self.assertIn("Posture score", page)
         self.assertIn("Contact Form 7", page)
+        self.assertIn("Local brain analysis", page)
+        self.assertIn("Hypotheses", page)
+        self.assertIn("Attack paths", page)
 
         status, body = self.get("/api/engagements")
         rows = json.loads(body)

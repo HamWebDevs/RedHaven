@@ -53,6 +53,8 @@
   (v1.7.0, 104 tests)
 - [x] Two-account IDOR/BOLA check (REDHAVEN_TEST_USER2/PASSWORD2,
   cross-account private-profile read) (v1.8.0, 105 tests)
+- [x] Workspace engagement page: brain hypotheses, attack paths,
+  top risks; phone-width table wrapping (v1.9.0, 105 tests)
 - [x] Scheduled monitoring with change alerts (v0.5.0, 52 tests)
 - [x] Web workspace (dashboard, scan form, JSON API) and MCP server (v0.4.0, 44 tests)
 - [x] Live agent-activity streaming in the workspace (v0.6.0, 55 tests)

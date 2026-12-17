@@ -1,6 +1,6 @@
 # Redhaven
 
-**Authorised web & WordPress red-team agent — v1.8.0.**
+**Authorised web & WordPress red-team agent — v1.9.0.**
 
 Redhaven takes the architecture that makes tools like Decepticon interesting —
 an orchestrator, specialist agents, an operation plan, evidence and reporting —
@@ -210,6 +210,14 @@ python3 -m redhaven scan scope.json --target https://example.co.uk --llm-summary
 OpenAI-compatible covers OpenAI, a LiteLLM proxy, LM Studio and similar
 (`REDHAVEN_LLM_BASE_URL` defaults to `https://api.openai.com/v1`). See
 `.env.example`.
+
+## Workspace brain view (v1.9.0)
+
+The web workspace engagement page now shows the local brain's work:
+confidence-scored hypotheses with their verify steps, complete vs
+partial attack paths, and the top-five risk ranking — the same
+analysis as the HTML report, where you steer scans from. Tables wrap
+cleanly on narrow (phone-width) screens in light and dark themes.
 
 ## Two-account IDOR/BOLA check (v1.8.0)
 

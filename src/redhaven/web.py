@@ -36,7 +36,10 @@ h1 { margin-bottom: 4px; } .meta { opacity: .75; }
 .card { background: #fffdf7; border: 1px solid #ddd3bd; border-radius: 6px;
         padding: 16px 20px; margin: 14px 0; }
 table { width: 100%; border-collapse: collapse; font-size: .95rem; }
-td, th { border-bottom: 1px solid #ddd3bd55; padding: 8px; text-align: left; }
+td, th { border-bottom: 1px solid #ddd3bd55; padding: 8px; text-align: left;
+         overflow-wrap: anywhere; vertical-align: top; }
+@media (max-width: 560px) { .card { padding: 14px; }
+  table { font-size: .88rem; } td, th { padding: 6px 4px; } }
 .score { font-weight: bold; color: #b45309; }
 a { color: #1d4ed8; } @media (prefers-color-scheme: dark) { a { color: #93c5fd; } }
 label { display: block; margin: 14px 0 4px; font-weight: bold; }
@@ -426,6 +429,34 @@ permission to test. The scope file must confirm that authorisation.</p>
                     + (f"<p>{html.escape(diff['mode_note'])}</p>"
                        if diff.get("mode_note") else "")
                     + "</div>")
+            brain = data.get("summary", {}).get("brain") or {}
+            brain_html = ""
+            if brain.get("hypotheses") or brain.get("attack_paths"):
+                hyp = "".join(
+                    f"<li><strong>{html.escape(h.get('title', ''))}</strong> "
+                    f"({h.get('confidence', 0):.0%} confidence) — "
+                    f"{html.escape(h.get('evidence', ''))}. Verify: "
+                    f"{html.escape(h.get('verify', ''))}.</li>"
+                    for h in brain.get("hypotheses", []))
+                paths = "".join(
+                    f"<li><strong>{html.escape(p.get('name', ''))}</strong>"
+                    f"{' (complete chain)' if p.get('complete') else ' (partial)'}"
+                    f" — {html.escape(p.get('advice', ''))}</li>"
+                    for p in brain.get("attack_paths", []))
+                ranked = "".join(
+                    f"<li>{html.escape(r.get('title', ''))} "
+                    f"({html.escape(r.get('severity', ''))}, "
+                    f"risk {r.get('risk_score', '')})</li>"
+                    for r in brain.get("risk_ranking", [])[:5])
+                brain_html = (
+                    "<div class='card'><h2>Local brain analysis</h2>"
+                    "<p class='meta'>Built-in deterministic reasoning, "
+                    "no model; hypotheses until verified.</p>"
+                    f"<h3>Hypotheses</h3><ul>{hyp or '<li>None</li>'}</ul>"
+                    f"<h3>Attack paths</h3><ul>{paths or '<li>None</li>'}</ul>"
+                    + (f"<h3>Top risks</h3><ol>{ranked}</ol>"
+                       if ranked else "")
+                    + "</div>")
             body = f"""<h1>Engagement #{html.escape(raw_id)}</h1>
 <p class="meta">{html.escape(data.get('engagement', ''))} ·
 {html.escape(data.get('target', ''))} · {html.escape(data.get('mode', ''))} mode ·
@@ -435,6 +466,7 @@ Posture score: {data.get('posture_score')}/100</p></div>
 {diff_html}
 <div class="card"><h2>Operation plan</h2><ol>{plan}</ol></div>
 {objectives_html}
+{brain_html}
 <div class="card"><h2>Findings</h2><table>{findings}</table></div>
 <p><a href="/api/engagements/{html.escape(raw_id)}">Raw JSON</a> ·
 <a href="/">All engagements</a></p>"""
