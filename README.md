@@ -1,6 +1,6 @@
 # Redhaven
 
-**Authorised web & WordPress red-team agent — v1.6.1.**
+**Authorised web & WordPress red-team agent — v1.7.0.**
 
 Redhaven takes the architecture that makes tools like Decepticon interesting —
 an orchestrator, specialist agents, an operation plan, evidence and reporting —
@@ -210,6 +210,17 @@ python3 -m redhaven scan scope.json --target https://example.co.uk --llm-summary
 OpenAI-compatible covers OpenAI, a LiteLLM proxy, LM Studio and similar
 (`REDHAVEN_LLM_BASE_URL` defaults to `https://api.openai.com/v1`). See
 `.env.example`.
+
+## SSRF callback verification (v1.7.0)
+
+URL-fetching parameters (`url`, `callback`, `webhook`, `fetch`, …)
+now raise an SSRF hypothesis in the local brain. In approved active
+mode the autonomous agent points them at an operator-owned callback
+listener with an unguessable token path: a server-side hit confirms
+SSRF with evidence gathered on your own infrastructure, no data
+extracted. A local listener proves it for local/LAN targets; for
+remote targets set `REDHAVEN_CALLBACK_BASE` to a public listener you
+control. No hit is reported as inconclusive, never as safe.
 
 ## Campaign mode (v1.6.0)
 

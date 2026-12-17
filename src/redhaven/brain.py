@@ -22,6 +22,8 @@ INJECTION_PARAMS = {"id", "user_id", "userid", "post", "page_id", "cat",
                     "category", "item", "product", "order", "account"}
 TRAVERSAL_PARAMS = {"file", "filename", "path", "page", "template",
                     "include", "doc", "document", "download", "view"}
+SSRF_PARAMS = {"url", "uri", "callback", "webhook", "fetch", "proxy",
+               "image", "img", "src", "feed", "import", "remote"}
 
 # Finding-title fragments that chain into known attack paths.
 ATTACK_PATHS = [
@@ -63,6 +65,19 @@ def form_hypotheses(surface: dict, findings: list) -> list[dict]:
             "verify": "active probe: set the parameter to an external "
                       "URL and watch the Location header",
             "params": redirect_params,
+        })
+    ssrf_params = sorted(params & SSRF_PARAMS)
+    if ssrf_params:
+        hypotheses.append({
+            "id": "ssrf",
+            "title": "Possible server-side request forgery (SSRF)",
+            "confidence": 0.4,
+            "evidence": f"URL-fetching parameter(s): "
+                        f"{', '.join(ssrf_params)}",
+            "verify": "active probe: point the parameter at an "
+                      "operator-owned callback listener and watch "
+                      "for a server-side hit",
+            "params": ssrf_params,
         })
     reflect_params = sorted(params & REFLECT_PARAMS)
     if reflect_params:

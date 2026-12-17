@@ -48,6 +48,9 @@
 - [x] TLS false-positive fix from first real-site test: direct-socket
   failure with healthy HTTPS homepage is inconclusive, not high
   (v1.6.1, 101 tests)
+- [x] SSRF verification via operator-owned callback listener
+  (local or REDHAVEN_CALLBACK_BASE; no-hit = inconclusive)
+  (v1.7.0, 104 tests)
 - [x] Scheduled monitoring with change alerts (v0.5.0, 52 tests)
 - [x] Web workspace (dashboard, scan form, JSON API) and MCP server (v0.4.0, 44 tests)
 - [x] Live agent-activity streaming in the workspace (v0.6.0, 55 tests)

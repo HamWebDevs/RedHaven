@@ -20,6 +20,7 @@ HOME = """<!DOCTYPE html><html><head>
 <nav><a href="/news?page=2&cat=local">News</a>
 <a href="/?next=/news">Continue</a> <a href="/?q=local">Search</a>
 <a href="/?id=1">Story</a> <a href="/?file=about">About file</a>
+<a href="/?url=/news">Import feed</a>
 <a href="/wp-json/wp/v2/posts">API</a>
 <a href="https://example.org/partner">Partner</a></nav>
 <form method="post" action="http://127.0.0.1:8765/wp-login.php">
@@ -66,6 +67,16 @@ class LabHandler(BaseHTTPRequestHandler):
         if "q" in query:  # reflected input, unescaped
             self._send(200, f"<html><body>Results for {query['q'][0]}"
                             "</body></html>")
+            return
+        fetch_url = query.get("url", [""])[0]
+        if fetch_url.startswith("http"):  # SSRF fixture: server fetches it
+            try:
+                import urllib.request as _urlreq
+                with _urlreq.urlopen(fetch_url, timeout=3) as r:
+                    r.read()
+            except Exception:
+                pass
+            self._send(200, "<html><body>Imported.</body></html>")
             return
         if "'" in query.get("id", [""])[0]:  # DB error disclosure
             self._send(500, "You have an error in your SQL syntax; "

@@ -607,6 +607,8 @@ class AutonomousAgent:
                 self._verify_error_injection(ctx, hypothesis["params"])
             elif hypothesis["id"] == "path-traversal":
                 self._verify_traversal(ctx, hypothesis["params"])
+            elif hypothesis["id"] == "ssrf":
+                self._verify_ssrf(ctx, hypothesis["params"])
         self._verify_host_header(ctx)
         self._verify_forwarded_host(ctx)
 
@@ -707,6 +709,64 @@ class AutonomousAgent:
                 "poisoning surface).",
                 "Ignore X-Forwarded-Host unless set by your own "
                 "trusted proxy; build URLs from configured hosts.")
+
+    def _verify_ssrf(self, ctx, params) -> None:
+        """Point URL parameters at an operator-owned callback.
+
+        A hit proves the server fetched an attacker-chosen URL.
+        No hit is inconclusive (the target may not reach a local
+        listener), never reported as safe.
+        """
+        import os
+        import time
+        from urllib.parse import quote
+        from .callback import CallbackListener
+        base = os.environ.get("REDHAVEN_CALLBACK_BASE", "").rstrip("/")
+        listener = None
+        if base:
+            import secrets as _secrets
+            token = _secrets.token_hex(8)
+            callback_url = f"{base}/cb/{token}"
+            ctx.observe(self.name, "SSRF callback",
+                        "Using operator callback base from "
+                        "REDHAVEN_CALLBACK_BASE; check your listener "
+                        f"for token {token}.")
+            hits = None
+        else:
+            listener = CallbackListener()
+            listener.__enter__()
+            callback_url = listener.url
+            hits = listener.hits
+        try:
+            for param in params[:3]:
+                probe = (f"{ctx.target.rstrip('/')}/?{param}="
+                         f"{quote(callback_url, safe='')}")
+                resp = ctx.client.fetch(probe)
+                ctx.log(self.name, "probe",
+                        f"GET /?{param}=<callback> -> {resp.status}")
+            if hits is not None:
+                time.sleep(0.5)
+                if hits:
+                    ctx.finding(
+                        self.name,
+                        "Server-side request forgery confirmed "
+                        f"via '{params[0]}' parameter", "high",
+                        "The target fetched the operator-owned "
+                        "callback URL server-side "
+                        f"({len(hits)} hit(s) on the local listener).",
+                        "Allowlist fetch destinations, block private/"
+                        "loopback ranges, and disable redirects to "
+                        "internal hosts.")
+                else:
+                    ctx.observe(
+                        self.name, "SSRF probe inconclusive",
+                        "No callback hit on the local listener. For "
+                        "remote targets set REDHAVEN_CALLBACK_BASE "
+                        "to a public listener you control; no-hit "
+                        "is not evidence of safety.")
+        finally:
+            if listener is not None:
+                listener.__exit__()
 
     def _verify_host_header(self, ctx) -> None:
         probe_host = "redhaven-host-probe.example"

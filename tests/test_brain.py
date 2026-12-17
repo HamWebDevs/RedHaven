@@ -88,3 +88,36 @@ class AutonomousLabTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SsrfCallbackTests(unittest.TestCase):
+    def test_callback_listener_records_token_hits(self):
+        import urllib.request
+        from redhaven.callback import CallbackListener
+        with CallbackListener() as listener:
+            urllib.request.urlopen(listener.url, timeout=3).read()
+            self.assertEqual(len(listener.hits), 1)
+
+    def test_ssrf_hypothesis_from_url_param(self):
+        brain = analyse({"parameters": ["url"]}, [])
+        self.assertIn("ssrf", [h["id"] for h in brain["hypotheses"]])
+
+    def test_active_lab_ssrf_confirmed_via_callback(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0),
+                                     lab_server.LabHandler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            port = server.server_address[1]
+            scope = Scope(name="Lab", targets=[f"127.0.0.1:{port}"],
+                          authorisation_confirmed=True,
+                          authorisation_note="Local lab.",
+                          allowed_modes=["passive", "active"],
+                          max_requests=300)
+            result = Orchestrator(scope).run(
+                f"http://127.0.0.1:{port}", mode="active",
+                approve_active=True)
+            titles = [f.title for f in result.findings]
+            self.assertTrue(any("request forgery confirmed" in t
+                                for t in titles), titles)
+        finally:
+            server.shutdown()
