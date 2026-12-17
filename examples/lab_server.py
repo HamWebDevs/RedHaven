@@ -136,14 +136,29 @@ class LabHandler(BaseHTTPRequestHandler):
                 "text/html"),
         }
         # Authenticated-check fixtures: a low-privilege test account.
-        authed = "wordpress_logged_in_lab=" in self.headers.get("Cookie", "")
+        cookie = self.headers.get("Cookie", "")
+        authed = "wordpress_logged_in_lab=" in cookie
+        second = "lab-session-2" in cookie
         if path == "/wp-json/wp/v2/users/me":
             if authed:
                 self._send(200, json.dumps({
-                    "id": 2, "slug": "redhaven-test",
+                    "id": 3 if second else 2,
+                    "slug": "redhaven-test2" if second else "redhaven-test",
                     "roles": ["subscriber"],
                     "capabilities": {"read": True, "level_0": True}}),
                     "application/json")
+            else:
+                self._send(401, json.dumps({"code": "rest_not_logged_in"}),
+                           "application/json")
+            return
+        if path in ("/wp-json/wp/v2/users/2", "/wp-json/wp/v2/users/3"):
+            # Deliberately weak IDOR fixture: any logged-in account can
+            # read another account's private fields with context=edit.
+            if authed:
+                uid = int(path.rsplit("/", 1)[1])
+                self._send(200, json.dumps({
+                    "id": uid, "email": f"user{uid}@lab.example",
+                    "roles": ["subscriber"]}), "application/json")
             else:
                 self._send(401, json.dumps({"code": "rest_not_logged_in"}),
                            "application/json")
@@ -172,14 +187,19 @@ class LabHandler(BaseHTTPRequestHandler):
         length = int(self.headers.get("Content-Length", 0))
         form = urllib.parse.parse_qs(self.rfile.read(length).decode())
         if path == "/wp-login.php":
-            if (form.get("log", [""])[0] == "redhaven-test"
-                    and form.get("pwd", [""])[0] == "lab-test-password"):
+            accounts = {"redhaven-test": ("lab-test-password",
+                                          "lab-session"),
+                        "redhaven-test2": ("lab-test-password-2",
+                                           "lab-session-2")}
+            account = accounts.get(form.get("log", [""])[0])
+            if account and form.get("pwd", [""])[0] == account[0]:
                 self.send_response(302)
                 self.send_header("Location", "/wp-admin/")
                 # Deliberately weak: HttpOnly only, no Secure/SameSite.
                 self.send_header(
                     "Set-Cookie",
-                    "wordpress_logged_in_lab=lab-session; Path=/; HttpOnly")
+                    f"wordpress_logged_in_lab={account[1]}; "
+                    "Path=/; HttpOnly")
                 self.send_header("Content-Length", "0")
                 self.end_headers()
             else:

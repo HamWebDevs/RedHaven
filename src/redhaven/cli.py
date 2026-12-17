@@ -465,6 +465,7 @@ def _dispatch(args: argparse.Namespace) -> int:
             print("Low-resource profile: 15s timeouts, budget capped at "
                   f"{scope.max_requests} requests, LLM summary off.")
         auth_credentials = None
+        auth_credentials2 = None
         if args.auth_checks:
             user = os.environ.get("REDHAVEN_TEST_USER", "")
             password = os.environ.get("REDHAVEN_TEST_PASSWORD", "")
@@ -474,11 +475,18 @@ def _dispatch(args: argparse.Namespace) -> int:
                       "(a dedicated low-privilege test account).")
                 return 2
             auth_credentials = (user, password)
+            user2 = os.environ.get("REDHAVEN_TEST_USER2", "")
+            password2 = os.environ.get("REDHAVEN_TEST_PASSWORD2", "")
+            if user2 and password2:
+                auth_credentials2 = (user2, password2)
+                print("Second test account supplied: IDOR/BOLA "
+                      "cross-account check enabled.")
         result = orchestrator.run(args.target, mode=args.mode,
                                   approve_active=args.approve_active,
                                   timeout=timeout, on_event=on_event,
                                   objectives=args.objectives,
-                                  auth_credentials=auth_credentials)
+                                  auth_credentials=auth_credentials,
+                                  auth_credentials2=auth_credentials2)
         if args.llm_summary:
             from .llm import draft_executive_summary
             config = LlmConfig.from_env()

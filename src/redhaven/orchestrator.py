@@ -158,7 +158,8 @@ class Orchestrator:
             approve_active: bool = False, timeout: float = 8.0,
             on_event: Callable[[dict], None] | None = None,
             objectives: list[str] | None = None,
-            auth_credentials: tuple[str, str] | None = None) -> EngagementResult:
+            auth_credentials: tuple[str, str] | None = None,
+            auth_credentials2: tuple[str, str] | None = None) -> EngagementResult:
         self.scope.require_target(target)
         self.scope.check_mode(mode, approve_active=approve_active)
         graph = self.objectives(target, mode, objectives,
@@ -241,7 +242,9 @@ class Orchestrator:
                     AutonomousAgent().run(ctx)
                 elif objective.id == "assess-authenticated":
                     assert auth_credentials is not None
-                    AuthenticatedAgent().run(ctx, *auth_credentials)
+                    AuthenticatedAgent().run(
+                        ctx, *auth_credentials,
+                        second=auth_credentials2)
                 elif objective.id == "analyse":
                     analysis = AnalystAgent().run(ctx)
                 objective.status = "completed"

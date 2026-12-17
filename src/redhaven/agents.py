@@ -846,23 +846,20 @@ class AuthenticatedAgent:
     name = "authenticated"
     role = "Owner test-account login, session cookie flags, role exposure"
 
-    def run(self, ctx: AgentContext, username: str, password: str) -> None:
+    def _login(self, ctx, username, password):
+        """Exactly one login attempt; returns (cookies, header, resp)."""
         import urllib.parse
-
-        ctx.log(self.name, "start",
-                "Authenticated checks with the owner-supplied test account "
-                "(credentials held in memory only, never recorded).")
-        login_url = join_url(ctx.target, "/wp-login.php")
         form = urllib.parse.urlencode({
             "log": username, "pwd": password, "wp-submit": "Log In",
             "redirect_to": "/wp-admin/", "testcookie": "1",
         }).encode()
-        resp = ctx.client.fetch(login_url, method="POST", data=form,
-                                cookies={"wordpress_test_cookie": "WP Cookie check"},
-                                follow_redirects=False)
+        resp = ctx.client.fetch(
+            join_url(ctx.target, "/wp-login.php"), method="POST",
+            data=form,
+            cookies={"wordpress_test_cookie": "WP Cookie check"},
+            follow_redirects=False)
         ctx.log(self.name, "login", f"POST /wp-login.php -> {resp.status}")
-        cookies = {}
-        logged_in_cookie = ""
+        cookies, logged_in_cookie = {}, ""
         for header in resp.set_cookies:
             pair = header.split(";", 1)[0]
             if "=" in pair:
@@ -870,6 +867,15 @@ class AuthenticatedAgent:
                 cookies[name.strip()] = value.strip()
                 if name.strip().startswith("wordpress_logged_in"):
                     logged_in_cookie = header
+        return cookies, logged_in_cookie, resp
+
+    def run(self, ctx: AgentContext, username: str, password: str,
+            second: tuple[str, str] | None = None) -> None:
+        ctx.log(self.name, "start",
+                "Authenticated checks with the owner-supplied test account "
+                "(credentials held in memory only, never recorded).")
+        cookies, logged_in_cookie, resp = self._login(
+            ctx, username, password)
         if not logged_in_cookie:
             ctx.finding(
                 self.name, "Test account login failed", "medium",
@@ -902,6 +908,65 @@ class AuthenticatedAgent:
         roles = self._check_identity(ctx, cookies)
         self._check_role_exposure(ctx, cookies, roles)
         self._check_profile(ctx, cookies, roles)
+        if second:
+            self._check_idor(ctx, cookies, second)
+
+    def _identity(self, ctx, cookies) -> dict:
+        resp = ctx.client.fetch(
+            join_url(ctx.target, "/wp-json/wp/v2/users/me"),
+            cookies=cookies)
+        if resp.ok:
+            try:
+                return json.loads(resp.body)
+            except json.JSONDecodeError:
+                return {}
+        return {}
+
+    def _check_idor(self, ctx, cookies, second) -> None:
+        """Two owner test accounts: can account A read account B's
+        private profile (context=edit) it should never see?"""
+        cookies2, header2, _ = self._login(ctx, *second)
+        if not header2:
+            ctx.observe(self.name, "IDOR check",
+                        "second test account login failed; skipped")
+            return
+        me = self._identity(ctx, cookies)
+        other = self._identity(ctx, cookies2)
+        other_id = other.get("id")
+        if not other_id or other_id == me.get("id"):
+            ctx.observe(self.name, "IDOR check",
+                        "could not distinguish the two test accounts; "
+                        "skipped")
+            return
+        resp = ctx.client.fetch(
+            join_url(ctx.target,
+                     f"/wp-json/wp/v2/users/{other_id}?context=edit"),
+            cookies=cookies)
+        ctx.log(self.name, "probe",
+                f"GET /wp-json/wp/v2/users/{other_id}?context=edit "
+                f"(as other account) -> {resp.status}")
+        private = False
+        if resp.ok:
+            try:
+                data = json.loads(resp.body)
+                private = bool(data.get("email") or data.get("roles"))
+            except json.JSONDecodeError:
+                private = False
+        if private:
+            ctx.finding(
+                self.name,
+                "Broken object-level authorisation (IDOR/BOLA) "
+                "on user profile", "high",
+                "One low-privilege test account read another "
+                "account's private profile fields (email/roles) via "
+                f"users/{other_id}?context=edit.",
+                "Enforce per-object authorisation on every REST "
+                "route; context=edit must require edit_user for "
+                "that specific account.")
+        else:
+            ctx.observe(self.name, "IDOR check",
+                        f"other account's private profile returned "
+                        f"{resp.status}; contained")
 
     def _check_identity(self, ctx: AgentContext, cookies: dict) -> list[str]:
         resp = ctx.client.fetch(

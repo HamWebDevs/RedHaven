@@ -60,6 +60,18 @@ class AuthenticatedTests(unittest.TestCase):
         self.assertIn("Test account login failed", titles)
         self.assertNotIn("wrong-password", result.to_json())
 
+    def test_two_account_idor_confirmed_without_credential_leak(self):
+        result = Orchestrator(Scope.load(self.scope_path)).run(
+            self.target,
+            auth_credentials=("redhaven-test", "lab-test-password"),
+            auth_credentials2=("redhaven-test2", "lab-test-password-2"))
+        titles = [f.title for f in result.findings]
+        self.assertTrue(any("IDOR/BOLA" in title for title in titles),
+                        titles)
+        blob = result.to_json()
+        self.assertNotIn("lab-test-password", blob)
+        self.assertNotIn("redhaven-test", blob)
+
     def test_no_credentials_no_auth_objective(self):
         result = Orchestrator(Scope.load(self.scope_path)).run(self.target)
         self.assertNotIn("assess-authenticated",

@@ -1,6 +1,6 @@
 # Redhaven
 
-**Authorised web & WordPress red-team agent — v1.7.0.**
+**Authorised web & WordPress red-team agent — v1.8.0.**
 
 Redhaven takes the architecture that makes tools like Decepticon interesting —
 an orchestrator, specialist agents, an operation plan, evidence and reporting —
@@ -210,6 +210,17 @@ python3 -m redhaven scan scope.json --target https://example.co.uk --llm-summary
 OpenAI-compatible covers OpenAI, a LiteLLM proxy, LM Studio and similar
 (`REDHAVEN_LLM_BASE_URL` defaults to `https://api.openai.com/v1`). See
 `.env.example`.
+
+## Two-account IDOR/BOLA check (v1.8.0)
+
+Supply a second owner test account via `REDHAVEN_TEST_USER2` /
+`REDHAVEN_TEST_PASSWORD2` alongside `--auth-checks` and Redhaven
+logs in as both (one attempt each, memory only) and tests whether
+account A can read account B's private profile fields
+(`users/<id>?context=edit`: email/roles). Cross-account private
+data is a high IDOR/BOLA finding; a contained response is recorded
+as an observation. Both accounts should be dedicated low-privilege
+test accounts you created for the purpose.
 
 ## SSRF callback verification (v1.7.0)
 
