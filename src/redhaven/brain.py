@@ -91,6 +91,17 @@ def form_hypotheses(surface: dict, findings: list) -> list[dict]:
                       "check whether it reflects unescaped",
             "params": reflect_params,
         })
+        hypotheses.append({
+            "id": "ssti",
+            "title": "Possible server-side template injection",
+            "confidence": 0.3,
+            "evidence": f"Input parameter(s) rendered server-side: "
+                        f"{', '.join(reflect_params)} (Formbox-class: "
+                        "form answers compiled as templates)",
+            "verify": "active probe: harmless arithmetic "
+                      "{{913*7}} should not evaluate to 6391",
+            "params": reflect_params,
+        })
     injection_params = sorted(params & INJECTION_PARAMS)
     if injection_params:
         hypotheses.append({

@@ -66,8 +66,17 @@ class LabHandler(BaseHTTPRequestHandler):
         if "next" in query:  # open redirect
             self._redirect(302, query["next"][0])
             return
-        if "q" in query:  # reflected input, unescaped
-            self._send(200, f"<html><body>Results for {query['q'][0]}"
+        if "q" in query:  # reflected + SSTI + CRLF fixtures
+            value = query['q'][0]
+            if "\r\nX-Redhaven-Probe:" in value:
+                self.send_response(200)
+                self.send_header("X-Redhaven-Probe", "injected")
+                self.send_header("Content-Type", "text/html")
+                self.end_headers()
+                self.wfile.write(b"<html><body>ok</body></html>")
+                return
+            rendered = value.replace("{{913*7}}", "6391")
+            self._send(200, f"<html><body>Results for {rendered}"
                             "</body></html>")
             return
         fetch_url = query.get("url", [""])[0]

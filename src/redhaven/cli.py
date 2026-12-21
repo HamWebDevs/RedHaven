@@ -80,6 +80,10 @@ def build_parser() -> argparse.ArgumentParser:
                         "REDHAVEN_TEST_PASSWORD environment variables "
                         "(never stored or recorded).")
 
+    p = sub.add_parser("skillscan",
+                       help="Scan AI agent skills / MCP configs for "
+                            "malicious patterns before installing.")
+    p.add_argument("path", help="SKILL.md file or directory.")
     sub.add_parser("doctor",
                    help="Check this install: Python, dataset, templates.")
     p = sub.add_parser("templates",
@@ -107,6 +111,26 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("diff", help="Compare two JSON reports (old, then new).")
     p.add_argument("old_report")
     p.add_argument("new_report")
+
+    p = sub.add_parser("validate-report",
+                       help="Check a JSON report's shape before trusting it.")
+    p.add_argument("report")
+
+    p = sub.add_parser("gate",
+                       help="CI gate over a JSON report: exit 1 on failure.")
+    p.add_argument("report")
+    p.add_argument("--fail-on", choices=["critical", "high", "medium",
+                                         "low", "info"], default="high",
+                   help="Fail on findings at or above this severity.")
+    p.add_argument("--min-score", type=int, default=None,
+                   help="Fail below this posture score (0-100).")
+    p.add_argument("--baseline", default="",
+                   help="Baseline JSON report: fail on new findings "
+                        "or a score drop beyond the allowance.")
+    p.add_argument("--max-score-drop", type=int, default=0)
+    p.add_argument("--allow-incomplete", action="store_true",
+                   help="Pass even if coverage was incomplete "
+                        "(not recommended).")
 
     p = sub.add_parser("serve", help="Run the local web workspace.")
     p.add_argument("--host", default="127.0.0.1")
@@ -159,7 +183,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("export",
                        help="Export a JSON report as bounty-ready drafts.")
     p.add_argument("report", help="A Redhaven JSON report file.")
-    p.add_argument("--format", choices=["hackerone", "csv", "proofpack", "fixpack", "sarif"],
+    p.add_argument("--format", choices=["hackerone", "csv", "proofpack", "fixpack", "sarif", "markdown"],
                    default="hackerone")
     p.add_argument("--out", default="",
                    help="Write here instead of stdout "
@@ -237,6 +261,40 @@ def _dispatch(args: argparse.Namespace) -> int:
         new = json.loads(Path(args.new_report).read_text(encoding="utf-8"))
         _print_diff(compare_results(old, new))
         return 0
+
+    if args.command in ("validate-report", "gate"):
+        from .gate import evaluate_gate, validate_report
+        data = json.loads(Path(args.report).read_text(encoding="utf-8"))
+        problems = validate_report(data)
+        if problems:
+            for problem in problems:
+                print(f"INVALID: {problem}")
+            return 2
+        if args.command == "validate-report":
+            print(f"Report OK: {data['target']} "
+                  f"score={data['posture_score']}/100 "
+                  f"findings={len(data['findings'])}")
+            return 0
+        baseline = None
+        if args.baseline:
+            baseline = json.loads(
+                Path(args.baseline).read_text(encoding="utf-8"))
+            base_problems = validate_report(baseline)
+            if base_problems:
+                for problem in base_problems:
+                    print(f"INVALID baseline: {problem}")
+                return 2
+        verdict = evaluate_gate(
+            data, fail_on=args.fail_on, min_score=args.min_score,
+            baseline=baseline, max_score_drop=args.max_score_drop,
+            allow_incomplete=args.allow_incomplete)
+        counts = verdict["counts"]
+        print(f"Gate {'PASS' if verdict['passed'] else 'FAIL'}: "
+              f"{data['target']} score={verdict['score']}/100 "
+              + " ".join(f"{sev}={counts[sev]}" for sev in counts))
+        for reason in verdict["reasons"]:
+            print(f"  - {reason}")
+        return 0 if verdict["passed"] else 1
 
     if args.command == "serve":
         from .web import serve as serve_web
@@ -325,6 +383,16 @@ def _dispatch(args: argparse.Namespace) -> int:
             print(graph_summary(graph))
         return 0
 
+    if args.command == "skillscan":
+        from .skillscan import scan_path
+        findings = scan_path(args.path)
+        for f in findings:
+            print(f"[{f['severity'].upper()}] {f['title']} "
+                  f"{f['source']}:{f['line']} — {f['evidence']}")
+        print(f"{len(findings)} pattern(s) found. "
+              "Review before installing; skills are code.")
+        return 1 if any(f["severity"] in ("critical", "high")
+                        for f in findings) else 0
     if args.command == "doctor":
         import platform
         from . import __version__
@@ -430,7 +498,10 @@ def _dispatch(args: argparse.Namespace) -> int:
             print(f"Wrote {len(written)} proof file(s) to {out_dir}/ "
                   f"(index: {written[0]})")
             return 0
-        if args.format == "sarif":
+        if args.format == "markdown":
+            from .gate import render_markdown_summary
+            text = render_markdown_summary(data)
+        elif args.format == "sarif":
             from .sarif import export_sarif
             text = export_sarif(result)
         else:

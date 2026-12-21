@@ -645,6 +645,9 @@ class AutonomousAgent:
                 self._verify_error_injection(ctx, hypothesis["params"])
             elif hypothesis["id"] == "path-traversal":
                 self._verify_traversal(ctx, hypothesis["params"])
+            elif hypothesis["id"] == "ssti":
+                self._verify_ssti(ctx, hypothesis["params"])
+                self._verify_crlf(ctx, hypothesis["params"])
             elif hypothesis["id"] == "ssrf":
                 self._verify_ssrf(ctx, hypothesis["params"])
         self._verify_host_header(ctx)
@@ -684,6 +687,44 @@ class AutonomousAgent:
                     "the response body. Confirm output encoding in "
                     "context before treating as XSS.",
                     "Context-encode all reflected input; add a CSP.")
+
+    def _verify_ssti(self, ctx, params) -> None:
+        from urllib.parse import quote
+        for param in params[:3]:
+            probe = (f"{ctx.target.rstrip('/')}/?{param}="
+                     f"{quote('{{913*7}}', safe='')}")
+            resp = ctx.client.fetch(probe)
+            ctx.log(self.name, "probe",
+                    f"GET /?{param}=<ssti-arithmetic> -> {resp.status}")
+            if "6391" in resp.body and "{{913*7}}" not in resp.body:
+                ctx.finding(
+                    self.name,
+                    f"Server-side template injection via '{param}'",
+                    "high",
+                    "Harmless arithmetic {{913*7}} evaluated to 6391 "
+                    "server-side: user input is compiled as template "
+                    "code (the Dec 2026 Formbox $75k class). No "
+                    "further payload sent.",
+                    "Render user input as values, never as templates; "
+                    "sandbox the template engine.")
+
+    def _verify_crlf(self, ctx, params) -> None:
+        for param in params[:3]:
+            probe = (f"{ctx.target.rstrip('/')}/?{param}="
+                     "redhaven%0d%0aX-Redhaven-Probe:%20injected")
+            resp = ctx.client.fetch(probe, follow_redirects=False)
+            ctx.log(self.name, "probe",
+                    f"GET /?{param}=<crlf> -> {resp.status}")
+            if resp.headers.get("x-redhaven-probe") == "injected":
+                ctx.finding(
+                    self.name,
+                    f"CRLF header injection via '{param}' parameter",
+                    "high",
+                    "Encoded CRLF in input became a real response "
+                    "header (X-Redhaven-Probe) — desync/cache-"
+                    "poisoning primitive (PortSwigger CRLF class).",
+                    "Strip CR/LF from any input reflected into "
+                    "headers; validate at the framework layer.")
 
     SQL_ERROR_SIGNATURES = (
         "you have an error in your sql syntax", "mysql_fetch",

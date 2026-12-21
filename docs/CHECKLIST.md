@@ -64,8 +64,10 @@
 - [x] GraphQL introspection + OpenAPI schema discovery (v2.2.0, 116 tests)
 - [x] Urgency tiers, report hero redesign, MCP templates/fixpack tools (v2.3.0, 117 tests)
 - [x] SARIF export, expiring accepted-risk suppressions, doctor (v2.4.0, 119 tests)
+- [x] CI gate (severity/min-score/baseline, incomplete coverage never passes), report validation, Markdown PR summary (v2.5.0, 130 tests)
 - [x] Scheduled monitoring with change alerts (v0.5.0, 52 tests)
 - [x] Web workspace (dashboard, scan form, JSON API) and MCP server (v0.4.0, 44 tests)
 - [x] Live agent-activity streaming in the workspace (v0.6.0, 55 tests)
 - [x] Objective-based orchestration with fresh context per objective (v0.7.0, 59 tests)
 - [ ] Name/domain/trademark check before any public launch
+- [x] Skill/MCP scanner, SSTI + CRLF probes, evidence-quality score (v2.6.0, 132 tests)

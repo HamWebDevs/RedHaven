@@ -1,6 +1,6 @@
 # Redhaven — Find. Fix. Prove.
 
-**The authorised web & WordPress security agent that closes the loop — v2.4.0.**
+**The authorised web & WordPress security agent that closes the loop — v2.6.0.**
 
 Every scanner gives you a list of problems. Redhaven gives you the actual
 fix — server config, WordPress snippet, the file to publish — then re-scans
@@ -23,6 +23,44 @@ or data extraction, even on your own sites.
 
 > Only test systems you own or have explicit written permission to test.
 > Unauthorised access to computer systems is illegal. See [SECURITY.md](SECURITY.md).
+
+## CI gate, Markdown summary, report validation (v2.5.0)
+
+SARIF puts findings into code scanning; the gate decides whether a
+build may ship with them:
+
+    python3 -m redhaven gate report.json --fail-on high --min-score 70
+    python3 -m redhaven gate report.json --baseline last-good.json
+    python3 -m redhaven validate-report report.json
+    python3 -m redhaven export report.json --format markdown
+
+- `gate` exits 1 with named reasons: findings at/above the severity
+  ceiling, score below the minimum, new findings or a score drop
+  beyond allowance versus a baseline. Incomplete coverage never
+  passes silently — a scan that did not finish is not a clean scan.
+- `validate-report` names shape problems before any verdict is
+  trusted (exit 2).
+- `export --format markdown` is a PR-comment-ready summary grouped
+  by urgency tier, accepted risks still visible.
+
+## Trending-tricks batch (v2.6.0, Dec 2026)
+
+Built from what is trending right now: Decepticon/ARTEX/
+Claude-BugHunter agent wave, SkillSpector (scan agent skills
+before installing), the $75k Google Formbox SSTI, PortSwigger
+CRLF desync, and bounty programmes cracking down on AI-slop
+reports.
+
+- `redhaven skillscan <path>` — scans SKILL.md / MCP configs for
+  pipe-to-shell, credential exfiltration, prompt-injection
+  overrides, hidden instructions and destructive commands.
+  Exit 1 on critical/high. Skills are code.
+- SSTI probe: harmless `{{913*7}}` arithmetic (active mode);
+  evaluation = high finding, no further payload.
+- CRLF probe: encoded CRLF becoming a real response header =
+  high finding (desync/cache-poisoning primitive).
+- `evidence_quality()` anti-slop score: findings need concrete
+  evidence and a real fix; below 70 is not submittable.
 
 ## SARIF, accepted risks, doctor (v2.4.0)
 
