@@ -1,5 +1,15 @@
 # Redhaven — Find. Fix. Prove.
 
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Stdlib only](https://img.shields.io/badge/dependencies-none%20(stdlib%20only)-brightgreen)](#)
+[![Tests 148 passing](https://img.shields.io/badge/tests-148%20passing-brightgreen)](#)
+[![Version 3.0.0](https://img.shields.io/badge/version-3.0.0-e8b33d)](#)
+[![WordPress](https://img.shields.io/badge/WordPress-security-21759B?logo=wordpress&logoColor=white)](#)
+[![MCP](https://img.shields.io/badge/MCP-server-6e40c9)](#)
+[![SARIF](https://img.shields.io/badge/SARIF-CI%20gate-blue)](#)
+[![Authorised only](https://img.shields.io/badge/authorised--only-no%20exploitation-red)](SECURITY.md)
+[![Licence MIT](https://img.shields.io/badge/licence-MIT-lightgrey)](LICENSE)
+
 **Scanners give you a list of problems. Redhaven gives you the fix — then proves it worked.**
 
 Redhaven is a security agent for websites you own or have permission to
