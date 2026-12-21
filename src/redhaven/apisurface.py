@@ -77,3 +77,31 @@ def check_ai_surface(ctx, agent_name: str) -> None:
                     "be enumerated/invoked by anyone if not gated.",
                     "Require authentication on MCP endpoints; "
                     "allowlist tools per caller.")
+
+
+OIDC_PATHS = ["/.well-known/openid-configuration",
+              "/.well-known/oauth-authorization-server"]
+
+
+def check_identity_surface(ctx, agent_name: str) -> None:
+    """OIDC/OAuth discovery audit: the document the server
+    publishes about itself, graded for dangerous flows."""
+    from .agents import join_url
+    from .posture import audit_oidc
+    for path in OIDC_PATHS:
+        resp = ctx.client.fetch(join_url(ctx.target, path))
+        ctx.log(agent_name, "fetch", f"GET {path} (OIDC) -> {resp.status}")
+        if not resp.ok:
+            continue
+        try:
+            data = json.loads(resp.body)
+        except (json.JSONDecodeError, AttributeError):
+            continue
+        if not isinstance(data, dict) or not (
+                data.get("issuer") or data.get("authorization_endpoint")):
+            continue
+        ctx.observe(agent_name, "OIDC discovery", path)
+        for item in audit_oidc(data):
+            ctx.finding(agent_name, item["title"], item["severity"],
+                        item["evidence"], item["remediation"])
+        break

@@ -131,6 +131,16 @@ class LabHandler(BaseHTTPRequestHandler):
             "/graphql": (200, '{"data":{"__typename":"Query",'
                               '"__schema":{"queryType":{"name":"Query"}}}}',
                          "application/json"),
+            "/.well-known/openid-configuration": (200, json.dumps({
+                "issuer": "http://lab.example",
+                "authorization_endpoint": "http://lab.example/auth",
+                "token_endpoint": "http://lab.example/token",
+                "response_types_supported": ["code", "token"],
+                "grant_types_supported": ["authorization_code",
+                                          "password"],
+                "id_token_signing_alg_values_supported": ["RS256",
+                                                          "none"]}),
+                "application/json"),
             "/openapi.json": (200, '{"openapi":"3.0.0","info":'
                                    '{"title":"Lab API","version":"1"}}',
                               "application/json"),

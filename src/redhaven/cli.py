@@ -89,6 +89,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("path")
     p = sub.add_parser("jwt", help="Audit a JWT you own (decode-only).")
     p.add_argument("token")
+    p = sub.add_parser("csp", help="Grade a Content-Security-Policy.")
+    p.add_argument("policy", help="The CSP header value, quoted.")
+    p = sub.add_parser("email-auth",
+                       help="Check SPF/DMARC for a domain you own.")
+    p.add_argument("domain")
     sub.add_parser("doctor",
                    help="Check this install: Python, dataset, templates.")
     p = sub.add_parser("templates",
@@ -413,6 +418,33 @@ def _dispatch(args: argparse.Namespace) -> int:
         for f in findings:
             print(f"[{f['severity'].upper()}] {f['title']} — {f['evidence']}")
         print(f"{len(findings)} JWT finding(s).")
+        return 1 if any(f["severity"] in ("critical", "high")
+                        for f in findings) else 0
+    if args.command == "csp":
+        from .posture import audit_csp
+        findings = audit_csp(args.policy)
+        for f in findings:
+            print(f"[{f['severity'].upper()}] {f['title']} — "
+                  f"{f['evidence']}")
+            print(f"    fix: {f['remediation']}")
+        print(f"{len(findings)} CSP finding(s).")
+        return 1 if any(f["severity"] in ("critical", "high")
+                        for f in findings) else 0
+    if args.command == "email-auth":
+        from .emailauth import check_email_auth
+        findings = check_email_auth(args.domain)
+        if not findings:
+            print("SPF/DMARC look sound, or this is not an email "
+                  "domain Redhaven can judge (platform/deep "
+                  "subdomain). DKIM not checked: selectors are "
+                  "unguessable.")
+            return 0
+        for f in findings:
+            print(f"[{f['severity'].upper()}] {f['title']} — "
+                  f"{f['evidence']}")
+            print(f"    fix: {f['remediation']}")
+        print(f"{len(findings)} email-auth finding(s). "
+              "DKIM not checked.")
         return 1 if any(f["severity"] in ("critical", "high")
                         for f in findings) else 0
     if args.command == "doctor":

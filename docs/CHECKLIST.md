@@ -73,3 +73,5 @@
 - [x] Skill/MCP scanner, SSTI + CRLF probes, evidence-quality score (v2.6.0, 132 tests)
 - [x] White-box source scan, JWT audit, AI-surface discovery (v2.7.0, 133 tests)
 - [x] CycloneDX SBOM, cache-poisoning probe, prototype-pollution checks (v2.8.0, 134 tests)
+- [x] CSP depth, cookie prefixes, cache rules, OIDC discovery audit (v2.9.0)
+- [x] SPF/DMARC email-auth posture + DNS fix records (v3.0.0, 148 tests)

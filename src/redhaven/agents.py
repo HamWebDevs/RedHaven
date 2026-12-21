@@ -180,6 +180,7 @@ class ReconAgent:
 
         self._check_headers(ctx, home.headers)
         self._check_cookies(ctx, home.headers)
+        self._check_posture(ctx, home)
         self._mine_surface(ctx, home.final_url or ctx.target, home.body)
         self._scan_scripts(ctx)
         self._check_takeover(ctx, home.body)
@@ -216,6 +217,26 @@ class ReconAgent:
                             f"e.g. {mixed[0]}",
                             "Serve every asset over HTTPS; mixed content can be "
                             "tampered with and breaks the padlock.")
+
+    def _check_posture(self, ctx: AgentContext, home) -> None:
+        """CSP depth, cookie prefixes, cache rules, email auth."""
+        from .emailauth import check_email_auth
+        from .posture import audit_cache, audit_cookies, audit_csp
+        items = []
+        items += audit_csp(home.headers.get(
+            "content-security-policy", ""))
+        items += audit_cookies(
+            home.set_cookies, ctx.target.startswith("https://"))
+        items += audit_cache(
+            home.headers,
+            has_password_form='type="password"' in home.body.lower()
+            or "type='password'" in home.body.lower(),
+            has_set_cookie=bool(home.set_cookies))
+        host = (urlparse(ctx.target).hostname or "").lower()
+        items += check_email_auth(host)
+        for item in items:
+            ctx.finding(self.name, item["title"], item["severity"],
+                        item["evidence"], item["remediation"])
 
     def _mine_surface(self, ctx: AgentContext, base_url: str,
                       body: str) -> None:
@@ -436,9 +457,11 @@ class WebWordPressAgent:
             self._check_readme(ctx)
             self._check_login(ctx)
 
-        from .apisurface import check_ai_surface, check_api_surface
+        from .apisurface import (check_ai_surface, check_api_surface,
+                                 check_identity_surface)
         check_api_surface(ctx, self.name)
         check_ai_surface(ctx, self.name)
+        check_identity_surface(ctx, self.name)
         if ctx.mode == "active":
             self._check_cors(ctx)
             self._check_methods(ctx)

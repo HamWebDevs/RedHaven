@@ -1,6 +1,6 @@
 # Redhaven — Find. Fix. Prove.
 
-**The authorised web & WordPress security agent that closes the loop — v2.8.0.**
+**The authorised web & WordPress security agent that closes the loop — v3.0.0.**
 
 Every scanner gives you a list of problems. Redhaven gives you the actual
 fix — server config, WordPress snippet, the file to publish — then re-scans
@@ -42,6 +42,31 @@ build may ship with them:
   trusted (exit 2).
 - `export --format markdown` is a PR-comment-ready summary grouped
   by urgency tier, accepted risks still visible.
+
+## Email-auth posture (v3.0.0)
+
+Your site can be hardened while anyone spoofs its domain by email.
+
+- SPF + DMARC audit in every scan (passive TXT lookups): +all,
+  ?all, multiple SPF records, >10-lookup permerror, missing
+  DMARC, p=none monitor-only, partial pct, no reports.
+- `redhaven email-auth your-domain.co.uk` standalone.
+- Platform/deep subdomains are skipped rather than false-flagged;
+  lookup failure is inconclusive, never "safe". DKIM is not
+  checked — selectors are unguessable, and guessing is noise.
+- Fix pack emits the exact DNS TXT records to publish.
+
+## Browser & identity posture (v2.9.0)
+
+- CSP depth: a present-but-weak policy is graded — 'unsafe-inline'
+  without nonce/hash, 'unsafe-eval', wildcard script-src,
+  data:/blob: scripts, missing object-src/base-uri.
+  `redhaven csp "<policy>"` standalone.
+- Cookie prefixes (__Host-/__Secure- rules), SameSite=None
+  without Secure, >400-day lifetimes.
+- Publicly cacheable login pages / cookie-setting responses.
+- OIDC/OAuth discovery audit: implicit flow, password grant,
+  alg=none ID tokens, missing PKCE S256, plain-HTTP endpoints.
 
 ## SBOM, cache poisoning, prototype pollution (v2.8.0)
 

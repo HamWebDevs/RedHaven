@@ -97,6 +97,45 @@ def fix_for(finding, target: str = "") -> dict:
                 "code": "# Apache: block dotfiles\n<FilesMatch \"^\\.\">\n"
                         "  Require all denied\n</FilesMatch>",
                 "filename": "block-dotfiles.txt"}
+    if title.startswith("csp ") or "content-security-policy" in title:
+        return {"kind": "server-config",
+                "steps": ["Tighten the policy below: remove "
+                          "'unsafe-inline'/'unsafe-eval' and wildcards, "
+                          "nonce any inline script you must keep.",
+                          "Roll out as Content-Security-Policy-Report-"
+                          "Only first, watch reports, then enforce."],
+                "code": "Content-Security-Policy: default-src 'self'; "
+                        "script-src 'self'; object-src 'none'; "
+                        "base-uri 'self'; frame-ancestors 'self'",
+                "filename": "csp.txt"}
+    if "spf" in title or "dmarc" in title or "email-auth" in title:
+        return {"kind": "dns",
+                "steps": ["Add/adjust these TXT records at your DNS "
+                          "provider, then re-scan (DNS can take an "
+                          "hour to propagate).",
+                          "Start DMARC at p=none with reports, then "
+                          "quarantine, then reject."],
+                "code": f"{host} TXT \"v=spf1 include:<your-sender> "
+                        f"-all\"\n_dmarc.{host} TXT \"v=DMARC1; "
+                        f"p=none; rua=mailto:dmarc@{host}\"",
+                "filename": "email-auth-dns.txt"}
+    if "oidc" in title or "oauth" in title or "pkce" in title:
+        return {"kind": "identity-config",
+                "steps": ["In your identity provider: disable "
+                          "implicit and password grants, remove "
+                          "alg=none, require PKCE S256.",
+                          "Serve issuer/endpoints over HTTPS only, "
+                          "then re-scan the discovery document."],
+                "code": "", "filename": ""}
+    if "cacheable" in title or "cache poisoning" in title:
+        return {"kind": "server-config",
+                "steps": ["Send Cache-Control: no-store on login/"
+                          "account and cookie-setting responses.",
+                          "Key shared caches on any reflected header, "
+                          "or strip it at the edge."],
+                "code": "# nginx\nadd_header Cache-Control "
+                        "\"no-store\" always;  # login/account only",
+                "filename": "cache-control.txt"}
     if "cookie" in title:
         return {"kind": "server-config",
                 "steps": ["Serve over HTTPS and set Secure, HttpOnly "
