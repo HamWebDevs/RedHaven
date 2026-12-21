@@ -436,8 +436,9 @@ class WebWordPressAgent:
             self._check_readme(ctx)
             self._check_login(ctx)
 
-        from .apisurface import check_api_surface
+        from .apisurface import check_ai_surface, check_api_surface
         check_api_surface(ctx, self.name)
+        check_ai_surface(ctx, self.name)
         if ctx.mode == "active":
             self._check_cors(ctx)
             self._check_methods(ctx)

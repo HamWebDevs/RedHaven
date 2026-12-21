@@ -71,3 +71,4 @@
 - [x] Objective-based orchestration with fresh context per objective (v0.7.0, 59 tests)
 - [ ] Name/domain/trademark check before any public launch
 - [x] Skill/MCP scanner, SSTI + CRLF probes, evidence-quality score (v2.6.0, 132 tests)
+- [x] White-box source scan, JWT audit, AI-surface discovery (v2.7.0, 133 tests)

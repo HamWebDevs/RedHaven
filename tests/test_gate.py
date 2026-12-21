@@ -139,3 +139,20 @@ class TrendingBatchTests(unittest.TestCase):
             "title": "y", "evidence": "GET /.env returned 200 with DB_PASSWORD",
             "remediation": "Remove the file and rotate every secret inside"}]})
         self.assertEqual(strong["score"], 100)
+
+class WhiteBoxJwtTests(unittest.TestCase):
+    def test_sourcescan_and_jwt(self):
+        import base64, json, tempfile
+        from pathlib import Path as P
+        from redhaven.jwtcheck import audit_jwt
+        from redhaven.sourcescan import scan_source
+        with tempfile.TemporaryDirectory() as d:
+            P(d, "x.php").write_text("<?php eval($_GET['c']); ?>")
+            titles = [f["title"] for f in scan_source(d)]
+            self.assertTrue(any("eval" in t for t in titles))
+        enc = lambda o: base64.urlsafe_b64encode(
+            json.dumps(o).encode()).decode().rstrip("=")
+        token = f"{enc({'alg':'none'})}.{enc({'password':'x'})}."
+        titles = [f["title"] for f in audit_jwt(token)]
+        self.assertIn("JWT alg=none / unsigned", titles)
+        self.assertIn("JWT never expires", titles)

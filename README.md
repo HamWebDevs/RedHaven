@@ -1,6 +1,6 @@
 # Redhaven — Find. Fix. Prove.
 
-**The authorised web & WordPress security agent that closes the loop — v2.6.0.**
+**The authorised web & WordPress security agent that closes the loop — v2.7.0.**
 
 Every scanner gives you a list of problems. Redhaven gives you the actual
 fix — server config, WordPress snippet, the file to publish — then re-scans
@@ -42,6 +42,19 @@ build may ship with them:
   trusted (exit 2).
 - `export --format markdown` is a PR-comment-ready summary grouped
   by urgency tier, accepted risks still visible.
+
+## White-box, JWT, AI surface (v2.7.0)
+
+- `redhaven sourcescan <path>` — white-box-lite (the Shannon
+  lesson, offline): dangerous sinks in PHP/JS/Python
+  (eval/shell/unserialize of user input, SQL concatenation,
+  innerHTML, shell=True, unsafe yaml) plus hardcoded secrets,
+  file:line, exit 1 on high.
+- `redhaven jwt <token>` — decode-only audit: alg=none,
+  never-expiring, >30-day lifetime, sensitive claims, kid surface.
+  Never forges or cracks.
+- AI-surface discovery in scans: ai-plugin.json, llms.txt and
+  MCP endpoints; public MCP = medium finding.
 
 ## Trending-tricks batch (v2.6.0, Dec 2026)
 

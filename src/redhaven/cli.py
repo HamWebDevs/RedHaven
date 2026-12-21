@@ -84,6 +84,11 @@ def build_parser() -> argparse.ArgumentParser:
                        help="Scan AI agent skills / MCP configs for "
                             "malicious patterns before installing.")
     p.add_argument("path", help="SKILL.md file or directory.")
+    p = sub.add_parser("sourcescan",
+                       help="White-box-lite scan of your own code.")
+    p.add_argument("path")
+    p = sub.add_parser("jwt", help="Audit a JWT you own (decode-only).")
+    p.add_argument("token")
     sub.add_parser("doctor",
                    help="Check this install: Python, dataset, templates.")
     p = sub.add_parser("templates",
@@ -391,6 +396,23 @@ def _dispatch(args: argparse.Namespace) -> int:
                   f"{f['source']}:{f['line']} — {f['evidence']}")
         print(f"{len(findings)} pattern(s) found. "
               "Review before installing; skills are code.")
+        return 1 if any(f["severity"] in ("critical", "high")
+                        for f in findings) else 0
+    if args.command == "sourcescan":
+        from .sourcescan import scan_source
+        findings = scan_source(args.path)
+        for f in findings:
+            print(f"[{f['severity'].upper()}] {f['title']} "
+                  f"{f['source']}:{f['line']} — {f['evidence']}")
+        print(f"{len(findings)} source finding(s).")
+        return 1 if any(f["severity"] in ("critical", "high")
+                        for f in findings) else 0
+    if args.command == "jwt":
+        from .jwtcheck import audit_jwt
+        findings = audit_jwt(args.token)
+        for f in findings:
+            print(f"[{f['severity'].upper()}] {f['title']} — {f['evidence']}")
+        print(f"{len(findings)} JWT finding(s).")
         return 1 if any(f["severity"] in ("critical", "high")
                         for f in findings) else 0
     if args.command == "doctor":
