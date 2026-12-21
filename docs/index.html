@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Redhaven — Find. Fix. Prove.</title>
+<meta property="og:title" content="Redhaven — Find. Fix. Prove.">
+<meta property="og:description" content="The authorised web & WordPress security agent that hands you the actual fix, then re-scans to prove it worked.">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#0b1220">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230b1220'/%3E%3Ctext x='32' y='44' font-family='Georgia,serif' font-size='36' font-weight='bold' fill='%23c8102e' text-anchor='middle'%3ER%3C/text%3E%3C/svg%3E">
 <meta name="description" content="The authorised web & WordPress security agent that finds weaknesses, hands you the actual fix, then re-scans to prove it worked. Python standard library only. Runs on old hardware.">
 <style>
 :root{--ink:#0b1220;--paper:#f6f1e7;--red:#c8102e;--gold:#e8b33d;--teal:#0e7c7b;--mut:#5a6478}
@@ -31,12 +37,13 @@ section{padding:64px 0} h2{font-size:2rem;margin:0 0 10px}
 .loop{background:var(--ink);color:var(--paper)} .loop .sub{color:#c9d4ea}
 .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;margin-top:32px}
 .step{border:1px solid #2a3550;border-radius:8px;padding:22px}.step b{font-size:2.2rem;color:var(--gold)}
-table{width:100%;border-collapse:collapse;margin-top:28px;background:#fffdf7}
+.tablewrap{overflow-x:auto;margin-top:28px;-webkit-overflow-scrolling:touch}
+table{width:100%;min-width:620px;border-collapse:collapse;background:#fffdf7}
 th,td{border:1px solid #e2d8c2;padding:12px 14px;text-align:left;overflow-wrap:anywhere}
 th{background:var(--ink);color:var(--paper)} .yes{color:var(--teal);font-weight:bold}
 .honest{border-left:6px solid var(--red);background:#fffdf7;padding:20px 24px;line-height:1.65}
 footer{background:var(--ink);color:#c9d4ea;padding:36px 0;font-size:.95rem;line-height:1.7}
-@media(max-width:560px){.hero{padding:52px 0}nav a{margin-left:12px}}
+@media(max-width:560px){.hero{padding:52px 0}nav a{margin-left:12px}.term{font-size:.78rem;padding:16px}section{padding:44px 0}}
 </style>
 </head>
 <body>
@@ -87,14 +94,14 @@ allowlist is ever touched — redirects included.</p>
 <div class="card gold"><h3>Runs anywhere</h3><p>Python standard library only. No Docker stack, no model download, no API key. Termux and old-device profile included.</p></div>
 </div>
 
-<table>
+<div class="tablewrap"><table>
 <tr><th></th><th>Typical scanner</th><th>AI pentest agent</th><th>Redhaven</th></tr>
 <tr><td>Finds weaknesses</td><td>Yes</td><td>Yes</td><td class="yes">Yes — verified, with proof</td></tr>
 <tr><td>Gives you the actual fix</td><td>Rarely</td><td>Sometimes</td><td class="yes">Always — fix pack per finding</td></tr>
 <tr><td>Proves the fix worked</td><td>No</td><td>No</td><td class="yes">Re-scan diff, verified stamp</td></tr>
 <tr><td>Exploits your site</td><td>No</td><td>Yes</td><td class="yes">Never — by design</td></tr>
 <tr><td>Runs on old hardware</td><td>Varies</td><td>Heavy stack</td><td class="yes">Stdlib only, Termux-ready</td></tr>
-</table>
+</table></div>
 </div></section>
 
 <section id="honest"><div class="wrap">

@@ -59,6 +59,8 @@
   verify-by-rescan, JS secrets/supply-chain scan, subdomain
   takeover checks, public landing page docs/index.html
   (113 tests)
+- [x] Check template engine (GET-only, local-path, scope-enforced;
+  7 built-ins, custom JSON dirs) (v2.1.0, 115 tests)
 - [x] Scheduled monitoring with change alerts (v0.5.0, 52 tests)
 - [x] Web workspace (dashboard, scan form, JSON API) and MCP server (v0.4.0, 44 tests)
 - [x] Live agent-activity streaming in the workspace (v0.6.0, 55 tests)

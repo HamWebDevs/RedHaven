@@ -54,3 +54,16 @@ class TakeoverTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class TemplateTests(unittest.TestCase):
+    def test_builtin_templates_valid(self):
+        from redhaven.templates import builtin_templates
+        self.assertGreaterEqual(len(builtin_templates()), 7)
+    def test_template_cannot_escape_scope(self):
+        from redhaven.templates import validate_template
+        bad = {"id": "x", "title": "x", "severity": "high",
+               "path": "https://evil.example/", "remediation": "r",
+               "status": 200, "method": "POST"}
+        errors = validate_template(bad)
+        self.assertTrue(any("local path" in e for e in errors))
+        self.assertTrue(any("GET-only" in e for e in errors))

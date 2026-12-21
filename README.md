@@ -1,6 +1,6 @@
 # Redhaven — Find. Fix. Prove.
 
-**The authorised web & WordPress security agent that closes the loop — v2.0.0.**
+**The authorised web & WordPress security agent that closes the loop — v2.1.0.**
 
 Every scanner gives you a list of problems. Redhaven gives you the actual
 fix — server config, WordPress snippet, the file to publish — then re-scans
@@ -23,6 +23,22 @@ or data extraction, even on your own sites.
 
 > Only test systems you own or have explicit written permission to test.
 > Unauthorised access to computer systems is illegal. See [SECURITY.md](SECURITY.md).
+
+## Check templates (v2.1.0)
+
+Grow coverage without code changes: a template is one JSON object
+(GET a local path, match status/body/header, raise a finding).
+Templates run through the same scope-enforcing client as every
+other check and are GET-only with local paths enforced — a template
+cannot widen scope or touch another host, which is what makes
+community templates safe to share.
+
+    python3 -m redhaven templates            # list/validate built-ins
+    python3 -m redhaven scan scope.json --target https://site.example --templates builtin
+    python3 -m redhaven scan scope.json --target https://site.example --templates my-templates/
+
+Seven built-ins ship (phpinfo, debug.log, composer/package.json,
+server-status, .env.bak…).
 
 ## v2.0.0 rework
 

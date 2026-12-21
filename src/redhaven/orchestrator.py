@@ -159,7 +159,8 @@ class Orchestrator:
             on_event: Callable[[dict], None] | None = None,
             objectives: list[str] | None = None,
             auth_credentials: tuple[str, str] | None = None,
-            auth_credentials2: tuple[str, str] | None = None) -> EngagementResult:
+            auth_credentials2: tuple[str, str] | None = None,
+            templates: list[dict] | None = None) -> EngagementResult:
         self.scope.require_target(target)
         self.scope.check_mode(mode, approve_active=approve_active)
         graph = self.objectives(target, mode, objectives,
@@ -238,6 +239,9 @@ class Orchestrator:
                     ReconAgent().run(ctx)
                 elif objective.id == "assess-wordpress":
                     WebWordPressAgent().run(ctx)
+                    if templates:
+                        from .templates import run_templates
+                        run_templates(ctx, templates)
                 elif objective.id == "assess-autonomous":
                     AutonomousAgent().run(ctx)
                 elif objective.id == "assess-authenticated":

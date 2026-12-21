@@ -119,6 +119,8 @@ class LabHandler(BaseHTTPRequestHandler):
             return
         routes = {
             "/home": (200, HOME, "text/html"),
+            "/phpinfo.php": (200, "<h1>PHP Version 8.1.2</h1>phpinfo()",
+                             "text/html"),
             "/app.js": (200, "const cfg={stripe:'sk_live_labfake1234567890'};\n",
                         "application/javascript"),
             "/jquery-1.12.4.min.js": (200, "/* jQuery 1.12.4 */",

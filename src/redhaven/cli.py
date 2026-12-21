@@ -66,11 +66,20 @@ def build_parser() -> argparse.ArgumentParser:
                    help="Old-device profile: 15s timeouts, request budget "
                         "capped at 40, no LLM summary. Sequential and "
                         "light enough for Termux / old laptops.")
+    p.add_argument("--templates", default="",
+                   help="Run check templates: 'builtin' for the bundled "
+                        "set, or a JSON file/directory of your own. "
+                        "GET-only, scope-enforced.")
     p.add_argument("--auth-checks", action="store_true",
                    help="Also run authenticated checks with an owner-supplied "
                         "test account from REDHAVEN_TEST_USER / "
                         "REDHAVEN_TEST_PASSWORD environment variables "
                         "(never stored or recorded).")
+
+    p = sub.add_parser("templates",
+                       help="List/validate check templates.")
+    p.add_argument("path", nargs="?", default="builtin",
+                   help="'builtin' or a JSON file/directory.")
 
     p = sub.add_parser("campaign",
                        help="Assess every concrete target in a scope "
@@ -310,6 +319,20 @@ def _dispatch(args: argparse.Namespace) -> int:
             print(graph_summary(graph))
         return 0
 
+    if args.command == "templates":
+        from .templates import builtin_templates, load_templates
+        try:
+            items = (builtin_templates() if args.path == "builtin"
+                     else load_templates(args.path))
+        except (ValueError, OSError) as exc:
+            print(f"Template error: {exc}")
+            return 2
+        for t in items:
+            print(f"  [{t['severity']}] {t['id']}: {t['title']} "
+                  f"(GET {t['path']})")
+        print(f"{len(items)} template(s) valid.")
+        return 0
+
     if args.command == "bounty":
         from .bounty import bounty_scope_template, discover_subdomains
         if args.bounty_command == "init":
@@ -325,7 +348,6 @@ def _dispatch(args: argparse.Namespace) -> int:
                   "authorisation_note and set authorisation_confirmed "
                   "before scanning.")
             return 0
-        scope = Scope.load(args.scope)
         found = discover_subdomains(scope, args.domain)
         if found["error"]:
             print(found["error"])
@@ -471,6 +493,17 @@ def _dispatch(args: argparse.Namespace) -> int:
             args.llm_summary = False
             print("Low-resource profile: 15s timeouts, budget capped at "
                   f"{scope.max_requests} requests, LLM summary off.")
+        templates = None
+        if args.templates:
+            from .templates import builtin_templates, load_templates
+            try:
+                templates = (builtin_templates()
+                             if args.templates == "builtin"
+                             else load_templates(args.templates))
+            except (ValueError, OSError) as exc:
+                print(f"Template error: {exc}")
+                return 2
+            print(f"Running {len(templates)} check template(s).")
         auth_credentials = None
         auth_credentials2 = None
         if args.auth_checks:
@@ -493,7 +526,8 @@ def _dispatch(args: argparse.Namespace) -> int:
                                   timeout=timeout, on_event=on_event,
                                   objectives=args.objectives,
                                   auth_credentials=auth_credentials,
-                                  auth_credentials2=auth_credentials2)
+                                  auth_credentials2=auth_credentials2,
+                                  templates=templates)
         if args.llm_summary:
             from .llm import draft_executive_summary
             config = LlmConfig.from_env()
