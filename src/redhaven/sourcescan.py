@@ -27,6 +27,10 @@ SINKS = [
      r"subprocess\.[a-z]+\([^)]*shell\s*=\s*True"),
     ("medium", "Unsafe YAML load",
      r"yaml\.load\s*\((?![^)]*SafeLoader)"),
+    ("medium", "Prototype pollution surface (unsafe merge/assign)",
+     r"\b(merge|extend|assign|defaultsDeep)\s*\([^)]*(req\.|request|body|query|params)"),
+    ("medium", "Object spread of user input",
+     r"\.\.\.(req\.(body|query|params)|request\.(json|form|args))"),
     ("low", "Debug output left in code",
      r"\b(var_dump|print_r)\s*\(|console\.log\s*\([^)]*(token|password|secret)"),
 ]

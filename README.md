@@ -1,6 +1,6 @@
 # Redhaven — Find. Fix. Prove.
 
-**The authorised web & WordPress security agent that closes the loop — v2.7.0.**
+**The authorised web & WordPress security agent that closes the loop — v2.8.0.**
 
 Every scanner gives you a list of problems. Redhaven gives you the actual
 fix — server config, WordPress snippet, the file to publish — then re-scans
@@ -42,6 +42,15 @@ build may ship with them:
   trusted (exit 2).
 - `export --format markdown` is a PR-comment-ready summary grouped
   by urgency tier, accepted risks still visible.
+
+## SBOM, cache poisoning, prototype pollution (v2.8.0)
+
+- `export --format sbom` — CycloneDX 1.5 SBOM from detected
+  plugins/themes/components.
+- Cache-poisoning probe (active): unkeyed X-Forwarded-Host
+  reflected in a cacheable response = high finding.
+- Source scan: prototype-pollution surfaces (unsafe merge/spread
+  of request input).
 
 ## White-box, JWT, AI surface (v2.7.0)
 

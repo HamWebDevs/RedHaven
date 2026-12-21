@@ -72,3 +72,4 @@
 - [ ] Name/domain/trademark check before any public launch
 - [x] Skill/MCP scanner, SSTI + CRLF probes, evidence-quality score (v2.6.0, 132 tests)
 - [x] White-box source scan, JWT audit, AI-surface discovery (v2.7.0, 133 tests)
+- [x] CycloneDX SBOM, cache-poisoning probe, prototype-pollution checks (v2.8.0, 134 tests)

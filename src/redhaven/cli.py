@@ -188,7 +188,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("export",
                        help="Export a JSON report as bounty-ready drafts.")
     p.add_argument("report", help="A Redhaven JSON report file.")
-    p.add_argument("--format", choices=["hackerone", "csv", "proofpack", "fixpack", "sarif", "markdown"],
+    p.add_argument("--format", choices=["hackerone", "csv", "proofpack", "fixpack", "sarif", "markdown", "sbom"],
                    default="hackerone")
     p.add_argument("--out", default="",
                    help="Write here instead of stdout "
@@ -520,7 +520,10 @@ def _dispatch(args: argparse.Namespace) -> int:
             print(f"Wrote {len(written)} proof file(s) to {out_dir}/ "
                   f"(index: {written[0]})")
             return 0
-        if args.format == "markdown":
+        if args.format == "sbom":
+            from .sbom import export_sbom
+            text = export_sbom(data)
+        elif args.format == "markdown":
             from .gate import render_markdown_summary
             text = render_markdown_summary(data)
         elif args.format == "sarif":

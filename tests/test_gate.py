@@ -156,3 +156,17 @@ class WhiteBoxJwtTests(unittest.TestCase):
         titles = [f["title"] for f in audit_jwt(token)]
         self.assertIn("JWT alg=none / unsigned", titles)
         self.assertIn("JWT never expires", titles)
+
+class SbomTests(unittest.TestCase):
+    def test_sbom_components(self):
+        import json
+        from redhaven.sbom import export_sbom
+        doc = json.loads(export_sbom({
+            "target": "https://x.test",
+            "observations": [{"label": "Plugin: contact-form-7",
+                              "value": "6.2.2"}],
+            "findings": [{"evidence":
+                          "Detected Yoast SEO 28.0, below fixed version 29.0"}]}))
+        names = [c["name"] for c in doc["components"]]
+        self.assertIn("contact-form-7", names)
+        self.assertIn("Yoast SEO", names)

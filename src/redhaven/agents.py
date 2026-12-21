@@ -653,6 +653,7 @@ class AutonomousAgent:
                 self._verify_ssrf(ctx, hypothesis["params"])
         self._verify_host_header(ctx)
         self._verify_forwarded_host(ctx)
+        self._verify_cache_poisoning(ctx)
 
     def _verify_open_redirect(self, ctx, params) -> None:
         from urllib.parse import quote
@@ -726,6 +727,28 @@ class AutonomousAgent:
                     "poisoning primitive (PortSwigger CRLF class).",
                     "Strip CR/LF from any input reflected into "
                     "headers; validate at the framework layer.")
+
+    def _verify_cache_poisoning(self, ctx) -> None:
+        marker = "redhaven-cache-probe.example"
+        resp = ctx.client.fetch(
+            ctx.target, extra_headers={"X-Forwarded-Host": marker})
+        ctx.log(self.name, "probe",
+                f"GET / X-Forwarded-Host cache probe -> {resp.status}")
+        cacheable = "public" in resp.headers.get(
+            "cache-control", "").lower() or bool(
+            resp.headers.get("x-cache") or resp.headers.get("cf-cache-status"))
+        if marker in resp.body and cacheable:
+            ctx.finding(
+                self.name, "Web cache poisoning surface", "high",
+                "Unkeyed X-Forwarded-Host reflected in a cacheable "
+                "response: one poisoned entry can serve every visitor.",
+                "Key the cache on reflected headers or strip "
+                "X-Forwarded-Host at the edge; never cache "
+                "personalised responses publicly.")
+        elif marker in resp.body:
+            ctx.observe(self.name, "Unkeyed header reflected",
+                        "X-Forwarded-Host reflected but response not "
+                        "marked cacheable; verify CDN behaviour.")
 
     SQL_ERROR_SIGNATURES = (
         "you have an error in your sql syntax", "mysql_fetch",
