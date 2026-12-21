@@ -13,12 +13,10 @@ Find. Fix. Prove. — authorised web & WordPress security agent that writes the 
 
 ## Topics (tags)
 
-security, web-security, wordpress, vulnerability-scanner,
-penetration-testing, bug-bounty, ai-agent, mcp, python,
-security-tools, appsec, owasp, sarif, sbom, csp, dmarc,
-subdomain-takeover, ssrf, termux, open-source
+security, web-security, wordpress, vulnerability-scanner, penetration-testing, bug-bounty, ai-agent, mcp, python, security-tools, appsec, owasp, sarif, sbom, csp, dmarc, subdomain-takeover, ssrf, termux, open-source
 
 ## Social preview
 
-Settings → Social preview: upload a 1280×640 image (the landing
-page hero works well).
+Settings → Social preview: upload `docs/social-preview.png`
+(1280×640, ready-made). Note: the PNG is local-only until added
+via GitHub web — the snapshot push is UTF-8 text only.
