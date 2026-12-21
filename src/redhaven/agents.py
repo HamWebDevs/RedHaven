@@ -851,15 +851,23 @@ class AnalystAgent:
             min(caps[sev], counts[sev] * SEVERITY_DEDUCTION[sev]) for sev in counts
         )
         score = max(0, 100 - deduction)
+        urgency = {"critical": "Fix today", "high": "Fix today",
+                   "medium": "Fix this week", "low": "Routine",
+                   "info": "Routine"}
         next_steps = [
-            f"[{f.severity.upper()}] {f.title} — {f.remediation}"
+            f"{urgency[f.severity]}: [{f.severity.upper()}] "
+            f"{f.title} — {f.remediation}"
             for f in unique if f.severity in {"critical", "high", "medium"}
         ][:8]
         if not next_steps:
             next_steps = ["No critical/high/medium findings. Re-scan after changes and "
                           "consider an approved active-mode run for exposure probes."]
         ctx.log(self.name, "score", f"Posture score {score}/100, counts {counts}")
-        return {"counts": counts, "posture_score": score, "next_steps": next_steps}
+        return {"counts": counts, "posture_score": score,
+                "next_steps": next_steps,
+                "urgency": {"fix_today": counts["critical"] + counts["high"],
+                            "fix_this_week": counts["medium"],
+                            "routine": counts["low"] + counts["info"]}}
 
 
 def _parse_cert_date(value: str) -> datetime | None:

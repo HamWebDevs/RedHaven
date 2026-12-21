@@ -73,6 +73,26 @@ TOOLS = [
         },
     },
     {
+        "name": "redhaven_templates",
+        "description": "List built-in check templates (GET-only, "
+                       "scope-enforced).",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "redhaven_fixpack",
+        "description": "Generate concrete fixes for a stored "
+                       "engagement's findings (fix-it loop).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "engagement_id": {"type": "integer"},
+                "db_path": {"type": "string", "default": "redhaven.db"},
+                "out_dir": {"type": "string", "default": "fix-pack"},
+            },
+            "required": ["engagement_id"],
+        },
+    },
+    {
         "name": "redhaven_history",
         "description": "List stored engagements from the SQLite history.",
         "inputSchema": {
@@ -120,6 +140,24 @@ def call_tool(name: str, arguments: dict[str, Any]) -> dict:
             result.summary["engagement_id"] = store.save(result)
             store.close()
         return result.to_dict()
+    if name == "redhaven_templates":
+        from .templates import builtin_templates
+        return {"templates": builtin_templates()}
+    if name == "redhaven_fixpack":
+        from types import SimpleNamespace
+        from .fixes import write_fixpack
+        store = EngagementStore(arguments.get("db_path", "redhaven.db"))
+        data = store.get(int(arguments["engagement_id"]))
+        store.close()
+        if not data:
+            raise ValueError("engagement not found")
+        result = SimpleNamespace(
+            target=data.get("target", ""),
+            findings=[SimpleNamespace(**f)
+                      for f in data.get("findings", [])])
+        written = write_fixpack(
+            result, arguments.get("out_dir", "fix-pack"))
+        return {"written": written}
     if name == "redhaven_history":
         store = EngagementStore(arguments.get("db_path", "redhaven.db"))
         rows = store.list(limit=int(arguments.get("limit", 20)))

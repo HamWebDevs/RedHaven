@@ -158,7 +158,17 @@ def render_html(result: EngagementResult) -> str:
 </head>
 <body>
 <main>
-  <h1>Redhaven engagement report</h1>
+  <div style="background:linear-gradient(150deg,#0b1220 60%,#3d0a14);
+       color:#f6f1e7;border-radius:10px;padding:28px 30px;margin-bottom:22px">
+  <p style="letter-spacing:.28em;text-transform:uppercase;color:#e8b33d;
+       font-size:.75rem;margin:0">Redhaven · Find. Fix. Prove.</p>
+  <h1 style="margin:.2em 0">Engagement report</h1>
+  <p style="color:#e9e2d0;margin:0">Fix today: {result.summary.get('urgency',{}).get('fix_today',0)}
+   · Fix this week: {result.summary.get('urgency',{}).get('fix_this_week',0)}
+   · Routine: {result.summary.get('urgency',{}).get('routine',0)}.
+   Generate concrete fixes with
+   <code>export --format fixpack</code>, apply, re-scan — the diff proves it.</p>
+  </div>
   <p class="meta">{html.escape(result.engagement)}<br>
   Target: <code>{html.escape(result.target)}</code> · Mode: {html.escape(result.mode)}<br>
   {html.escape(result.started_at)} → {html.escape(result.finished_at)}</p>

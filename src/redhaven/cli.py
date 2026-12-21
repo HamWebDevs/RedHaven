@@ -70,12 +70,18 @@ def build_parser() -> argparse.ArgumentParser:
                    help="Run check templates: 'builtin' for the bundled "
                         "set, or a JSON file/directory of your own. "
                         "GET-only, scope-enforced.")
+    p.add_argument("--suppressions", default="",
+                   help="Accepted-risk file (JSON): title + reason + "
+                        "expiry per suppression. Expired ones stop "
+                        "applying; suppressed findings stay listed.")
     p.add_argument("--auth-checks", action="store_true",
                    help="Also run authenticated checks with an owner-supplied "
                         "test account from REDHAVEN_TEST_USER / "
                         "REDHAVEN_TEST_PASSWORD environment variables "
                         "(never stored or recorded).")
 
+    sub.add_parser("doctor",
+                   help="Check this install: Python, dataset, templates.")
     p = sub.add_parser("templates",
                        help="List/validate check templates.")
     p.add_argument("path", nargs="?", default="builtin",
@@ -153,7 +159,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("export",
                        help="Export a JSON report as bounty-ready drafts.")
     p.add_argument("report", help="A Redhaven JSON report file.")
-    p.add_argument("--format", choices=["hackerone", "csv", "proofpack", "fixpack"],
+    p.add_argument("--format", choices=["hackerone", "csv", "proofpack", "fixpack", "sarif"],
                    default="hackerone")
     p.add_argument("--out", default="",
                    help="Write here instead of stdout "
@@ -319,6 +325,17 @@ def _dispatch(args: argparse.Namespace) -> int:
             print(graph_summary(graph))
         return 0
 
+    if args.command == "doctor":
+        import platform
+        from . import __version__
+        from .templates import builtin_templates
+        from .vulns import load_dataset
+        print(f"Redhaven {__version__} on Python "
+              f"{platform.python_version()} ({platform.system()})")
+        print(f"Vulnerability dataset: {len(load_dataset())} entries")
+        print(f"Built-in templates: {len(builtin_templates())}")
+        print("Standard library only: yes. Scope file required: always.")
+        return 0
     if args.command == "templates":
         from .templates import builtin_templates, load_templates
         try:
@@ -413,8 +430,12 @@ def _dispatch(args: argparse.Namespace) -> int:
             print(f"Wrote {len(written)} proof file(s) to {out_dir}/ "
                   f"(index: {written[0]})")
             return 0
-        text = (export_csv(result) if args.format == "csv"
-                else export_hackerone_markdown(result))
+        if args.format == "sarif":
+            from .sarif import export_sarif
+            text = export_sarif(result)
+        else:
+            text = (export_csv(result) if args.format == "csv"
+                    else export_hackerone_markdown(result))
         if args.out:
             Path(args.out).write_text(text, encoding="utf-8")
             print(f"Wrote {args.out}")
@@ -504,6 +525,15 @@ def _dispatch(args: argparse.Namespace) -> int:
                 print(f"Template error: {exc}")
                 return 2
             print(f"Running {len(templates)} check template(s).")
+        suppressions = None
+        if args.suppressions:
+            from .suppressions import load_suppressions
+            try:
+                suppressions = load_suppressions(args.suppressions)
+            except (ValueError, OSError) as exc:
+                print(f"Suppression error: {exc}")
+                return 2
+            print(f"{len(suppressions)} accepted-risk suppression(s) loaded.")
         auth_credentials = None
         auth_credentials2 = None
         if args.auth_checks:
@@ -527,7 +557,8 @@ def _dispatch(args: argparse.Namespace) -> int:
                                   objectives=args.objectives,
                                   auth_credentials=auth_credentials,
                                   auth_credentials2=auth_credentials2,
-                                  templates=templates)
+                                  templates=templates,
+                                  suppressions=suppressions)
         if args.llm_summary:
             from .llm import draft_executive_summary
             config = LlmConfig.from_env()

@@ -91,3 +91,42 @@ class ApiSurfaceTests(unittest.TestCase):
             self.assertIn("API schema publicly exposed", titles)
         finally:
             lab.shutdown()
+
+class UrgencyAndMcpTests(unittest.TestCase):
+    def test_mcp_templates_and_fixpack_tools(self):
+        from redhaven.mcp_server import TOOLS, call_tool
+        names = [t["name"] for t in TOOLS]
+        self.assertIn("redhaven_templates", names)
+        self.assertIn("redhaven_fixpack", names)
+        self.assertGreaterEqual(
+            len(call_tool("redhaven_templates", {})["templates"]), 7)
+
+class SarifSuppressionTests(unittest.TestCase):
+    def test_sarif_shape(self):
+        import json
+        from types import SimpleNamespace
+        from redhaven.sarif import export_sarif
+        f = SimpleNamespace(title="Exposed .env file", severity="critical",
+                            evidence="GET /.env 200", remediation="Remove",
+                            agent="web-wordpress", target="https://x.test",
+                            id="abc")
+        doc = json.loads(export_sarif(
+            SimpleNamespace(target="https://x.test", findings=[f])))
+        run = doc["runs"][0]
+        self.assertEqual(run["results"][0]["level"], "error")
+        self.assertEqual(run["tool"]["driver"]["name"], "Redhaven")
+
+    def test_suppression_expiry(self):
+        from datetime import date
+        from types import SimpleNamespace
+        from redhaven.suppressions import apply_suppressions
+        f = SimpleNamespace(title="No security.txt contact file")
+        kept, supp, expired = apply_suppressions(
+            [f], [{"title": f.title, "reason": "agreed",
+                   "expires": "2020-01-01"}], today=date(2026, 12, 21))
+        self.assertEqual(len(kept), 1)  # expired: finding returns
+        self.assertEqual(expired, [f.title])
+        kept, supp, _ = apply_suppressions(
+            [f], [{"title": f.title, "reason": "agreed",
+                   "expires": "2027-01-31"}], today=date(2026, 12, 21))
+        self.assertEqual((len(kept), len(supp)), (0, 1))

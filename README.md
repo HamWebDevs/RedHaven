@@ -1,6 +1,6 @@
 # Redhaven — Find. Fix. Prove.
 
-**The authorised web & WordPress security agent that closes the loop — v2.2.0.**
+**The authorised web & WordPress security agent that closes the loop — v2.4.0.**
 
 Every scanner gives you a list of problems. Redhaven gives you the actual
 fix — server config, WordPress snippet, the file to publish — then re-scans
@@ -23,6 +23,23 @@ or data extraction, even on your own sites.
 
 > Only test systems you own or have explicit written permission to test.
 > Unauthorised access to computer systems is illegal. See [SECURITY.md](SECURITY.md).
+
+## SARIF, accepted risks, doctor (v2.4.0)
+
+- `export --format sarif` — SARIF 2.1.0 for GitHub code scanning/CI.
+- `scan --suppressions accepted.json` — accepted risks with a
+  mandatory reason and expiry; expired suppressions stop applying
+  and the finding returns. Suppressed findings stay listed in the
+  summary, never hidden. See `examples/suppressions.example.json`.
+- `redhaven doctor` — install sanity check.
+
+## Urgency tiers, report hero, MCP fix tools (v2.3.0)
+
+Findings now triage as **Fix today** (critical/high), **Fix this
+week** (medium) and **Routine** (low/info) in next steps, summary
+and the redesigned HTML report hero (Find. Fix. Prove. branding,
+fix-pack hint). MCP gains `redhaven_templates` and
+`redhaven_fixpack` so coding agents can drive the whole loop.
 
 ## API surface discovery (v2.2.0)
 

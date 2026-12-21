@@ -160,7 +160,8 @@ class Orchestrator:
             objectives: list[str] | None = None,
             auth_credentials: tuple[str, str] | None = None,
             auth_credentials2: tuple[str, str] | None = None,
-            templates: list[dict] | None = None) -> EngagementResult:
+            templates: list[dict] | None = None,
+            suppressions: list[dict] | None = None) -> EngagementResult:
         self.scope.require_target(target)
         self.scope.check_mode(mode, approve_active=approve_active)
         graph = self.objectives(target, mode, objectives,
@@ -284,6 +285,14 @@ class Orchestrator:
                 objective=objective.to_dict())
 
         analyse_ctx = contexts.get("analyse")
+        if suppressions and analysis and analyse_ctx is not None:
+            from .suppressions import apply_suppressions
+            kept, suppressed, expired = apply_suppressions(
+                analyse_ctx.findings, suppressions)
+            analyse_ctx.findings = kept
+            analysis = AnalystAgent().run(analyse_ctx)
+            analysis["suppressed"] = suppressed
+            analysis["expired_suppressions"] = expired
         if analysis and analyse_ctx is not None:
             result.findings = analyse_ctx.findings
         else:
@@ -318,6 +327,10 @@ class Orchestrator:
         result.summary = {
             "counts": analysis["counts"],
             "next_steps": analysis["next_steps"],
+            "urgency": analysis.get("urgency", {}),
+            "suppressed": analysis.get("suppressed", []),
+            "expired_suppressions": analysis.get(
+                "expired_suppressions", []),
             "requests_made": client.requests_made,
             "redirect_chain": (recon_ctx.homepage_redirect_chain
                                if recon_ctx else []),
