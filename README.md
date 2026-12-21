@@ -1,6 +1,6 @@
 # Redhaven — Find. Fix. Prove.
 
-**The authorised web & WordPress security agent that closes the loop — v2.1.0.**
+**The authorised web & WordPress security agent that closes the loop — v2.2.0.**
 
 Every scanner gives you a list of problems. Redhaven gives you the actual
 fix — server config, WordPress snippet, the file to publish — then re-scans
@@ -23,6 +23,13 @@ or data extraction, even on your own sites.
 
 > Only test systems you own or have explicit written permission to test.
 > Unauthorised access to computer systems is illegal. See [SECURITY.md](SECURITY.md).
+
+## API surface discovery (v2.2.0)
+
+GraphQL endpoints (`/graphql`, `/api/graphql`, `/wp-json/graphql`)
+are probed passively; unauthenticated schema introspection is a
+medium finding. Public OpenAPI/Swagger schemas are flagged low.
+Schema reads only — never data extraction.
 
 ## Check templates (v2.1.0)
 

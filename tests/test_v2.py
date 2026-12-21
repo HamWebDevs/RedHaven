@@ -67,3 +67,27 @@ class TemplateTests(unittest.TestCase):
         errors = validate_template(bad)
         self.assertTrue(any("local path" in e for e in errors))
         self.assertTrue(any("GET-only" in e for e in errors))
+
+class ApiSurfaceTests(unittest.TestCase):
+    def test_lab_graphql_and_openapi_found(self):
+        import threading
+        from http.server import ThreadingHTTPServer
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples"))
+        import lab_server
+        from redhaven.orchestrator import Orchestrator
+        from redhaven.scope import Scope
+        lab = ThreadingHTTPServer(("127.0.0.1", 0), lab_server.LabHandler)
+        threading.Thread(target=lab.serve_forever, daemon=True).start()
+        try:
+            port = lab.server_address[1]
+            scope = Scope(name="Lab", targets=[f"127.0.0.1:{port}"],
+                          authorisation_confirmed=True,
+                          authorisation_note="Local lab.",
+                          allowed_modes=["passive", "active"],
+                          max_requests=300)
+            result = Orchestrator(scope).run(f"http://127.0.0.1:{port}")
+            titles = [f.title for f in result.findings]
+            self.assertIn("GraphQL introspection enabled", titles)
+            self.assertIn("API schema publicly exposed", titles)
+        finally:
+            lab.shutdown()

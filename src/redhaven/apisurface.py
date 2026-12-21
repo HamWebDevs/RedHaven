@@ -1,0 +1,60 @@
+"""API surface discovery: GraphQL introspection + OpenAPI schemas.
+
+Where the real data lives now. Passive GETs on well-known paths
+only; introspection query is a read of the schema the server
+volunteers, never data extraction.
+"""
+
+from __future__ import annotations
+
+import json
+from urllib.parse import quote
+
+GRAPHQL_PATHS = ["/graphql", "/api/graphql", "/wp-json/graphql"]
+OPENAPI_PATHS = ["/openapi.json", "/swagger.json", "/api/openapi.json",
+                 "/api/docs", "/swagger-ui.html"]
+
+
+def check_api_surface(ctx, agent_name: str) -> None:
+    from .agents import join_url
+    # GraphQL: typename probe, then introspection if it answers.
+    for path in GRAPHQL_PATHS:
+        url = join_url(ctx.target, path + "?query=" +
+                       quote("{__typename}"))
+        resp = ctx.client.fetch(url)
+        ctx.log(agent_name, "fetch", f"GET {path} (GraphQL) -> {resp.status}")
+        if resp.ok and "__typename" in resp.body:
+            ctx.observe(agent_name, "GraphQL endpoint", path)
+            intro = ctx.client.fetch(join_url(
+                ctx.target, path + "?query=" + quote(
+                    "{__schema{queryType{name}}}")))
+            if intro.ok and "__schema" in intro.body:
+                ctx.finding(
+                    agent_name, "GraphQL introspection enabled",
+                    "medium",
+                    f"{path} answers schema introspection queries "
+                    "unauthenticated, handing attackers your full "
+                    "API map.",
+                    "Disable introspection in production or require "
+                    "authentication for it.")
+            break
+    # OpenAPI / Swagger schemas.
+    for path in OPENAPI_PATHS:
+        resp = ctx.client.fetch(join_url(ctx.target, path))
+        ctx.log(agent_name, "fetch", f"GET {path} (OpenAPI) -> {resp.status}")
+        if not resp.ok:
+            continue
+        is_schema = False
+        try:
+            data = json.loads(resp.body)
+            is_schema = bool(data.get("openapi") or data.get("swagger"))
+        except (json.JSONDecodeError, AttributeError):
+            is_schema = "swagger" in resp.body.lower()[:2000]
+        if is_schema:
+            ctx.finding(
+                agent_name, "API schema publicly exposed", "low",
+                f"{path} publishes your full API schema "
+                "unauthenticated.",
+                "Keep schemas behind authentication in production, "
+                "or accept the disclosure deliberately.")
+            break

@@ -119,6 +119,12 @@ class LabHandler(BaseHTTPRequestHandler):
             return
         routes = {
             "/home": (200, HOME, "text/html"),
+            "/graphql": (200, '{"data":{"__typename":"Query",'
+                              '"__schema":{"queryType":{"name":"Query"}}}}',
+                         "application/json"),
+            "/openapi.json": (200, '{"openapi":"3.0.0","info":'
+                                   '{"title":"Lab API","version":"1"}}',
+                              "application/json"),
             "/phpinfo.php": (200, "<h1>PHP Version 8.1.2</h1>phpinfo()",
                              "text/html"),
             "/app.js": (200, "const cfg={stripe:'sk_live_labfake1234567890'};\n",
