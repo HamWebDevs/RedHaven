@@ -101,5 +101,4 @@ See [SECURITY.md](SECURITY.md).
   [Checklist](docs/CHECKLIST.md)
 - Landing page: `docs/index.html` (GitHub Pages-ready)
 
-Built in Whitehaven, Cumbria. Find what the tide left exposed, fix
-it, prove it.
+Find what the tide left exposed, fix it, prove it.

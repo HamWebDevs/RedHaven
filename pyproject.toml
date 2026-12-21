@@ -9,7 +9,7 @@ description = "Authorised web & WordPress red-team agent (MVP)"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-authors = [{ name = "Anthony Luke Fulton" }]
+authors = [{ name = "HamWebDevs" }]
 keywords = ["security", "wordpress", "red-team", "authorised-testing", "agent"]
 dependencies = []
 
