@@ -144,11 +144,11 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("export",
                        help="Export a JSON report as bounty-ready drafts.")
     p.add_argument("report", help="A Redhaven JSON report file.")
-    p.add_argument("--format", choices=["hackerone", "csv", "proofpack"],
+    p.add_argument("--format", choices=["hackerone", "csv", "proofpack", "fixpack"],
                    default="hackerone")
     p.add_argument("--out", default="",
                    help="Write here instead of stdout "
-                        "(proofpack: output directory).")
+                        "(proofpack/fixpack: output directory).")
 
     p = sub.add_parser("brain",
                        help="Run the built-in local brain over a JSON "
@@ -377,6 +377,13 @@ def _dispatch(args: argparse.Namespace) -> int:
             target=data.get("target", ""),
             posture_score=data.get("posture_score", 0),
             findings=[SimpleNamespace(**f) for f in data.get("findings", [])])
+        if args.format == "fixpack":
+            from .fixes import write_fixpack
+            out_dir = args.out or "fix-pack"
+            written = write_fixpack(result, out_dir)
+            print(f"Wrote {len(written)} fix file(s) to {out_dir}/ "
+                  "(apply a fix, re-scan, diff proves it)")
+            return 0
         if args.format == "proofpack":
             from .proof import write_proof_pack
             out_dir = args.out or "proof-pack"

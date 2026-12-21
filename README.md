@@ -1,21 +1,46 @@
-# Redhaven
+# Redhaven — Find. Fix. Prove.
 
-**Authorised web & WordPress red-team agent — v1.9.0.**
+**The authorised web & WordPress security agent that closes the loop — v2.0.0.**
 
-Redhaven takes the architecture that makes tools like Decepticon interesting —
-an orchestrator, specialist agents, an operation plan, evidence and reporting —
-and scopes it to the surface website owners actually worry about: their public
-website and WordPress install.
+Every scanner gives you a list of problems. Redhaven gives you the actual
+fix — server config, WordPress snippet, the file to publish — then re-scans
+to **prove** it worked. A fix only counts as verified when the finding
+disappears from the diff.
 
-It is built around one rule: **nothing is touched unless it is allowlisted in a
-scope file with confirmed authorisation.** Every request, including redirects,
-is checked against that allowlist before it is sent. Active exposure probes
-additionally need an explicit approval flag for each run.
+- **Find** — specialist agents + a built-in local brain verify weaknesses
+  safely (SSRF proof lands on a callback *you* own; secrets are redacted).
+- **Fix** — `export --format fixpack` writes a concrete fix per finding.
+- **Prove** — re-scan diff stamps each fix verified or still present.
+
+Python standard library only: no Docker stack, no model download, no API
+key. Runs on old hardware and in Termux. Landing page: `docs/index.html`
+(GitHub Pages-ready).
+
+One rule: **nothing is touched unless it is allowlisted in a scope file
+with confirmed authorisation.** Active probes need explicit approval per
+run. No exploitation — no payloads, shells, credential attacks, persistence
+or data extraction, even on your own sites.
 
 > Only test systems you own or have explicit written permission to test.
 > Unauthorised access to computer systems is illegal. See [SECURITY.md](SECURITY.md).
 
-## What the MVP does
+## v2.0.0 rework
+
+- **Fix-it loop** (`src/redhaven/fixes.py`): per-finding concrete fixes —
+  Apache/nginx header config, WordPress hardening snippet, ready
+  security.txt, update/rotate/remove steps — exported as a fix pack with
+  a verify-by-rescan step for each.
+- **JS secrets & supply chain** (`jsscan.py`): same-host scripts scanned
+  for leaked keys/tokens (gitleaks-style patterns, always redacted),
+  outdated jQuery/AngularJS, third-party script inventory.
+- **Subdomain takeover** (`takeover.py`): stdlib DNS CNAME lookup +
+  claimable-service fingerprints (GitHub Pages, Heroku, S3, Azure,
+  Netlify, Vercel, Pages…); DNS failure is inconclusive, never "safe".
+- **Public landing page** (`docs/index.html`): self-contained, no external
+  assets, phone-friendly.
+
+## What it does
+
 
 | Agent | Job |
 | --- | --- |

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Redhaven — Find. Fix. Prove.</title>
+<meta name="description" content="The authorised web & WordPress security agent that finds weaknesses, hands you the actual fix, then re-scans to prove it worked. Python standard library only. Runs on old hardware.">
+<style>
+:root{--ink:#0b1220;--paper:#f6f1e7;--red:#c8102e;--gold:#e8b33d;--teal:#0e7c7b;--mut:#5a6478}
+*{box-sizing:border-box}body{margin:0;font-family:Georgia,'Times New Roman',serif;background:var(--paper);color:var(--ink)}
+a{color:var(--red)} .wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+header{background:var(--ink);color:var(--paper);padding:18px 0}
+header .wrap{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.logo{font-size:1.5rem;letter-spacing:.14em;font-weight:bold}.logo b{color:var(--red)}
+nav a{color:var(--paper);text-decoration:none;margin-left:20px;font-size:.95rem}
+.hero{background:linear-gradient(160deg,#0b1220 55%,#3d0a14);color:var(--paper);padding:84px 0 72px}
+.kicker{letter-spacing:.28em;text-transform:uppercase;color:var(--gold);font-size:.8rem}
+h1{font-size:clamp(2.6rem,7vw,5rem);line-height:1.02;margin:.25em 0}
+h1 .r{color:var(--red)} h1 .g{color:var(--gold)}
+.lede{font-size:1.25rem;max-width:42em;line-height:1.55;color:#e9e2d0}
+.cta{display:inline-block;background:var(--red);color:#fff;padding:14px 28px;border-radius:6px;text-decoration:none;font-size:1.05rem;margin:18px 12px 0 0}
+.cta.alt{background:transparent;border:2px solid var(--gold);color:var(--gold)}
+.term{background:#060a14;border:1px solid #2a3550;border-radius:10px;padding:20px 22px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92rem;line-height:1.65;color:#c9d4ea;margin-top:44px;overflow-x:auto;white-space:pre}
+.term .ok{color:#4ade80}.term .bad{color:#f87171}.term .dim{color:#7c8aa5}.term .gold{color:var(--gold)}
+section{padding:64px 0} h2{font-size:2rem;margin:0 0 10px}
+.sub{color:var(--mut);max-width:46em;line-height:1.6}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px;margin-top:32px}
+.card{background:#fffdf7;border:1px solid #e2d8c2;border-top:5px solid var(--ink);border-radius:8px;padding:22px}
+.card.red{border-top-color:var(--red)}.card.gold{border-top-color:var(--gold)}.card.teal{border-top-color:var(--teal)}
+.card h3{margin:.1em 0 .5em;font-size:1.2rem}.card p{color:#39415a;line-height:1.6;margin:0}
+.loop{background:var(--ink);color:var(--paper)} .loop .sub{color:#c9d4ea}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;margin-top:32px}
+.step{border:1px solid #2a3550;border-radius:8px;padding:22px}.step b{font-size:2.2rem;color:var(--gold)}
+table{width:100%;border-collapse:collapse;margin-top:28px;background:#fffdf7}
+th,td{border:1px solid #e2d8c2;padding:12px 14px;text-align:left;overflow-wrap:anywhere}
+th{background:var(--ink);color:var(--paper)} .yes{color:var(--teal);font-weight:bold}
+.honest{border-left:6px solid var(--red);background:#fffdf7;padding:20px 24px;line-height:1.65}
+footer{background:var(--ink);color:#c9d4ea;padding:36px 0;font-size:.95rem;line-height:1.7}
+@media(max-width:560px){.hero{padding:52px 0}nav a{margin-left:12px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<div class="logo">RED<b>HAVEN</b></div>
+<nav><a href="#loop">The loop</a><a href="#checks">Checks</a><a href="#honest">Honest limits</a><a href="https://github.com/HamWebDevs/RedHaven">GitHub</a></nav>
+</div></header>
+
+<div class="hero"><div class="wrap">
+<p class="kicker">Authorised web &amp; WordPress security agent</p>
+<h1>Find. <span class="r">Fix.</span> <span class="g">Prove.</span></h1>
+<p class="lede">Every scanner gives you a list of problems. Redhaven gives you the
+actual fix — server config, WordPress snippet, the file to publish — then
+re-scans your site to <em>prove</em> it worked. Built for site owners and bug-bounty
+hunters, light enough to run on the laptop you already own.</p>
+<a class="cta" href="https://github.com/HamWebDevs/RedHaven">Get Redhaven</a>
+<a class="cta alt" href="#loop">See the loop</a>
+<div class="term">$ redhaven scan scope.json --target https://your-site.example --mode active --approve-active
+<span class="dim">objectives</span>  validate-scope ✓  map-surface ✓  assess-wordpress ✓  assess-autonomous ✓
+<span class="bad">[CRITICAL]</span> Leaked secret in JavaScript: Stripe live key  <span class="dim">(redacted)</span>
+<span class="bad">[CRITICAL]</span> Contact Form 7 6.2.2 vulnerable to CVE-2026-114432
+<span class="gold">[HIGH]</span>     Server-side request forgery confirmed via callback you own
+<span class="dim">posture</span>    10/100  →  fix pack written: 14 fixes, each with a verify step
+$ redhaven export report.json --format fixpack   <span class="ok"># apply, re-scan, diff proves it</span></div>
+</div></div>
+
+<section id="loop" class="loop"><div class="wrap">
+<h2>The loop nobody else closes</h2>
+<p class="sub">Exploitation tools stop at “you’re vulnerable”. Redhaven is built
+around the part that actually matters to the person who owns the site.</p>
+<div class="steps">
+<div class="step"><b>1</b><h3>Find</h3><p>Specialist agents map your surface, fingerprint WordPress, and a built-in local brain forms hypotheses — then verifies them safely, with proof on infrastructure you own.</p></div>
+<div class="step"><b>2</b><h3>Fix</h3><p>Every finding ships with a concrete fix pack: header config for Apache/nginx, a WordPress hardening snippet, a ready security.txt, update and rotate steps.</p></div>
+<div class="step"><b>3</b><h3>Prove</h3><p>Re-scan and diff. A fix only counts as verified when the finding disappears. No green ticks on trust.</p></div>
+</div></div></section>
+
+<section id="checks"><div class="wrap">
+<h2>What it checks</h2>
+<p class="sub">Passive by default. Active probes only with your explicit approval,
+inside a scope file that records your authorisation. Nothing outside the
+allowlist is ever touched — redirects included.</p>
+<div class="grid">
+<div class="card red"><h3>Verified weaknesses</h3><p>Open redirect, reflected input, SSRF via your own callback, database-error disclosure, path traversal, host-header poisoning, CORS, IDOR between your own test accounts.</p></div>
+<div class="card gold"><h3>WordPress depth</h3><p>Plugin/theme fingerprinting against an evidence-linked vulnerability dataset, REST exposure, XML-RPC, authenticated role-containment and session-cookie checks.</p></div>
+<div class="card teal"><h3>Secrets &amp; supply chain</h3><p>Your own JavaScript bundles scanned for leaked keys (always redacted), outdated libraries, third-party script inventory.</p></div>
+<div class="card"><h3>Quiet risks</h3><p>Dangling-subdomain takeover, TLS grading, redirect-chain analysis, exposed .env/.git/backups, missing security.txt.</p></div>
+<div class="card red"><h3>Bug-bounty ready</h3><p>Program scope generator, exclusions that win, rate limiting, identifying headers, HackerOne drafts and proof packs.</p></div>
+<div class="card gold"><h3>Runs anywhere</h3><p>Python standard library only. No Docker stack, no model download, no API key. Termux and old-device profile included.</p></div>
+</div>
+
+<table>
+<tr><th></th><th>Typical scanner</th><th>AI pentest agent</th><th>Redhaven</th></tr>
+<tr><td>Finds weaknesses</td><td>Yes</td><td>Yes</td><td class="yes">Yes — verified, with proof</td></tr>
+<tr><td>Gives you the actual fix</td><td>Rarely</td><td>Sometimes</td><td class="yes">Always — fix pack per finding</td></tr>
+<tr><td>Proves the fix worked</td><td>No</td><td>No</td><td class="yes">Re-scan diff, verified stamp</td></tr>
+<tr><td>Exploits your site</td><td>No</td><td>Yes</td><td class="yes">Never — by design</td></tr>
+<tr><td>Runs on old hardware</td><td>Varies</td><td>Heavy stack</td><td class="yes">Stdlib only, Termux-ready</td></tr>
+</table>
+</div></section>
+
+<section id="honest"><div class="wrap">
+<h2>Honest limits</h2>
+<div class="honest">
+<p><strong>Authorised only.</strong> Nothing is scanned unless it is allowlisted in a
+scope file with confirmed authorisation. Only test systems you own or have
+explicit written permission to test.</p>
+<p><strong>No exploitation.</strong> No payloads, shells, credential attacks, persistence
+or data extraction — even on your own sites. Verification and proof instead.</p>
+<p><strong>No invented certainty.</strong> Inconclusive checks say so. Absence from the
+vulnerability dataset is never presented as proof a version is safe.</p>
+</div>
+<p style="margin-top:28px"><a class="cta" href="https://github.com/HamWebDevs/RedHaven">Star it on GitHub</a></p>
+</div></section>
+
+<footer><div class="wrap">
+Redhaven — built in Whitehaven, Cumbria. Find what the tide left exposed, fix it, prove it.<br>
+Python 3.10+ · standard library only · local web workspace · MCP server · scheduled monitoring
+</div></footer>
+</body>
+</html>

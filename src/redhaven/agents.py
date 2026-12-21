@@ -181,6 +181,8 @@ class ReconAgent:
         self._check_headers(ctx, home.headers)
         self._check_cookies(ctx, home.headers)
         self._mine_surface(ctx, home.final_url or ctx.target, home.body)
+        self._scan_scripts(ctx)
+        self._check_takeover(ctx, home.body)
 
         for path, label in [("/robots.txt", "robots.txt"), ("/sitemap.xml", "sitemap.xml")]:
             resp = ctx.client.fetch(join_url(ctx.target, path))
@@ -248,6 +250,40 @@ class ReconAgent:
                     f"(page host {base_host}).",
                     "Confirm this is your identity provider; otherwise "
                     "keep credential forms on your own domain.")
+
+    def _scan_scripts(self, ctx: AgentContext) -> None:
+        """Passive JS secrets/supply-chain scan of same-host scripts."""
+        from .jsscan import scan_js
+        base_host = (urlparse(ctx.target).hostname or "").lower()
+        scripts = [s for s in ctx.surface.get("scripts", [])
+                   if (urlparse(s).hostname or "").lower() == base_host]
+        for url in scripts[:6]:
+            resp = ctx.client.fetch(url)
+            ctx.log(self.name, "fetch", f"GET {urlparse(url).path} "
+                    f"(JS scan) -> {resp.status}")
+            if not resp.ok:
+                continue
+            for item in scan_js(url, resp.body):
+                ctx.finding(self.name, item["title"], item["severity"],
+                            item["evidence"], item["remediation"])
+        external = [s for s in ctx.surface.get("scripts", [])
+                    if (urlparse(s).hostname or "").lower() not in
+                    ("", base_host)]
+        if external:
+            ctx.observe(self.name, "External scripts",
+                        f"{len(external)} third-party script(s); "
+                        "ensure Subresource Integrity where pinned")
+
+    def _check_takeover(self, ctx: AgentContext, body: str) -> None:
+        from .takeover import check_takeover
+        host = (urlparse(ctx.target).hostname or "").lower()
+        if not host or host in ("localhost",) or \
+                host.replace(".", "").isdigit():
+            return
+        item = check_takeover(host, body)
+        if item:
+            ctx.finding(self.name, item["title"], item["severity"],
+                        item["evidence"], item["remediation"])
 
     def _check_tls(self, ctx: AgentContext, host: str, port: int) -> None:
         """Certificate checks plus TLS version/cipher grading.

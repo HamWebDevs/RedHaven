@@ -16,6 +16,8 @@ HOME = """<!DOCTYPE html><html><head>
 <meta name="generator" content="WordPress 6.2.2">
 <link rel="stylesheet" href="/wp-content/themes/demo/style.css?ver=1.0">
 <script src="/wp-content/plugins/contact-form-7/includes/js/index.js?ver=6.2.2"></script>
+<script src="/app.js"></script>
+<script src="/jquery-1.12.4.min.js"></script>
 </head><body><h1>Redhaven Lab News</h1><p>A deliberately weak test site.</p>
 <nav><a href="/news?page=2&cat=local">News</a>
 <a href="/?next=/news">Continue</a> <a href="/?q=local">Search</a>
@@ -117,6 +119,10 @@ class LabHandler(BaseHTTPRequestHandler):
             return
         routes = {
             "/home": (200, HOME, "text/html"),
+            "/app.js": (200, "const cfg={stripe:'sk_live_labfake1234567890'};\n",
+                        "application/javascript"),
+            "/jquery-1.12.4.min.js": (200, "/* jQuery 1.12.4 */",
+                                      "application/javascript"),
             "/robots.txt": (200, "User-agent: *\nDisallow: /wp-admin/\nDisallow: /private-backups/\n", "text/plain"),
             "/sitemap.xml": (200, "<urlset></urlset>", "application/xml"),
             "/wp-json/": (200, json.dumps({"namespaces": ["wp/v2", "oembed/1.0"]}), "application/json"),

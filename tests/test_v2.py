@@ -1,0 +1,56 @@
+import sys, tempfile, unittest
+from pathlib import Path
+from types import SimpleNamespace
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from redhaven.fixes import fix_for, write_fixpack
+from redhaven.jsscan import scan_js
+from redhaven.takeover import check_takeover
+
+def finding(title, severity="high"):
+    return SimpleNamespace(title=title, severity=severity,
+                           evidence="ev", remediation="fix it")
+
+class FixLoopTests(unittest.TestCase):
+    def test_header_fix_has_code(self):
+        fix = fix_for(finding("Missing security headers"), "https://x.example")
+        self.assertIn("Strict-Transport-Security", fix["code"])
+    def test_fixpack_writes_index_and_files(self):
+        result = SimpleNamespace(target="https://x.example", findings=[
+            finding("No security.txt contact file", "info"),
+            finding("Exposed .env file", "critical")])
+        with tempfile.TemporaryDirectory() as tmp:
+            written = write_fixpack(result, tmp)
+            self.assertTrue((Path(tmp) / "index.md").exists())
+            self.assertTrue((Path(tmp) / "security.txt").exists())
+            self.assertGreaterEqual(len(written), 4)
+            index = (Path(tmp) / "index.md").read_text()
+            self.assertIn("Prove", index)
+
+class JsScanTests(unittest.TestCase):
+    def test_secret_redacted(self):
+        items = scan_js("https://x/app.js",
+                        "k='sk_live_1234567890abcdefghij'")
+        self.assertEqual(items[0]["severity"], "critical")
+        self.assertNotIn("1234567890abcdefghij", items[0]["evidence"])
+    def test_old_jquery(self):
+        items = scan_js("https://x/jquery-1.12.4.min.js", "")
+        self.assertTrue(any("jQuery" in i["title"] for i in items))
+    def test_clean_js_quiet(self):
+        self.assertEqual(scan_js("https://x/app.js", "console.log(1)"), [])
+
+class TakeoverTests(unittest.TestCase):
+    def test_dangling_github_pages_confirmed(self):
+        item = check_takeover(
+            "old.example.com",
+            "There isn't a GitHub Pages site here",
+            lookup=lambda h: "user.github.io")
+        self.assertEqual(item["severity"], "high")
+    def test_no_cname_quiet(self):
+        self.assertIsNone(check_takeover("x.example.com", "",
+                                         lookup=lambda h: ""))
+    def test_dns_failure_inconclusive(self):
+        item = check_takeover("x.example.com", "", lookup=lambda h: None)
+        self.assertEqual(item["severity"], "info")
+
+if __name__ == "__main__":
+    unittest.main()
